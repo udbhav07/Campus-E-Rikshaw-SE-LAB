@@ -16,11 +16,26 @@ export default function Dashboard() {
   useEffect(() => {
     if (!socket) return;
 
+    const clearDrivers = () => setDrivers({}); // the server sends the full list again after every connect
     const handleLocation = ({ driverId, location }) => {
       setDrivers((current) => ({ ...current, [driverId]: location }));
     };
+    const handleOffline = ({ driverId }) => {
+      setDrivers((current) => {
+        const remaining = { ...current };
+        delete remaining[driverId];
+        return remaining;
+      });
+    };
+
+    socket.on('connect', clearDrivers);
     socket.on('DRIVER_LOCATION_UPDATE', handleLocation);
-    return () => socket.off('DRIVER_LOCATION_UPDATE', handleLocation);
+    socket.on('DRIVER_OFFLINE', handleOffline);
+    return () => {
+      socket.off('connect', clearDrivers);
+      socket.off('DRIVER_LOCATION_UPDATE', handleLocation);
+      socket.off('DRIVER_OFFLINE', handleOffline);
+    };
   }, [socket]);
 
   return (

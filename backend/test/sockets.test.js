@@ -255,3 +255,41 @@ test('suspending a driver disconnects them immediately', async () => {
   const [reason] = await disconnected;
   assert.strictEqual(reason, 'io server disconnect');
 });
+
+test('admins and passengers are told when a driver goes offline or disconnects', async () => {
+  const admin = await connectAs('admin');
+  const passenger = await connectAs('p1');
+  const forAdmin = record(admin, 'DRIVER_OFFLINE');
+  const forPassenger = record(passenger, 'DRIVER_OFFLINE');
+  const first = await connectDriverAt('d1', AT_PICKUP);
+  const second = await connectDriverAt('d2', AT_PICKUP);
+
+  first.emit('DRIVER_OFFLINE');
+  await waitUntil(() => forAdmin.length === 1 && forPassenger.length === 1);
+  second.close();
+  await waitUntil(() => forAdmin.length === 2 && forPassenger.length === 2);
+
+  assert.deepStrictEqual(forAdmin, [{ driverId: 'd1' }, { driverId: 'd2' }]);
+});
+
+test('a driver with a second tab still online stays on the map', async () => {
+  const passenger = await connectAs('p1');
+  const offline = record(passenger, 'DRIVER_OFFLINE');
+  const firstTab = await connectDriverAt('d1', AT_PICKUP);
+  await connectDriverAt('d1', AT_PICKUP);
+
+  firstTab.close();
+  await wait(SILENCE_MS);
+
+  assert.deepStrictEqual(offline, []);
+});
+
+test('someone who connects later gets the drivers who are already online', async () => {
+  await connectDriverAt('d1', AT_PICKUP);
+  const passenger = openSocket({ token: 'p1' });
+  const locations = record(passenger, 'DRIVER_LOCATION_UPDATE');
+
+  await waitUntil(() => locations.length === 1);
+
+  assert.deepStrictEqual(locations, [{ driverId: 'd1', location: AT_PICKUP }]);
+});

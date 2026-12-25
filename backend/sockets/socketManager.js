@@ -24,9 +24,24 @@ async function authenticateSocket(socket, next) {
     }
 }
 
-function goOffline(socket) {
+function goOffline(io, socket) {
+    const driver = activeDrivers[socket.id];
+    if (!driver) return; // was not online
+
     socket.leave('drivers');
     delete activeDrivers[socket.id];
+
+    const isOnlineInAnotherTab = Object.values(activeDrivers).some((other) => other.driverId === driver.driverId);
+    if (!isOnlineInAnotherTab) {
+        io.to('admins').to('passengers').emit('DRIVER_OFFLINE', { driverId: driver.driverId });
+    }
+}
+
+// Fills the map of someone who just connected, instead of waiting for each driver to move.
+function sendOnlineDrivers(socket) {
+    for (const { driverId, lat, lng } of Object.values(activeDrivers)) {
+        if (lat !== null) socket.emit('DRIVER_LOCATION_UPDATE', { driverId, location: [lat, lng] });
+    }
 }
 
 function handleDriverLocation(io, socket, data) {
@@ -49,9 +64,9 @@ function registerDriverEvents(io, socket) {
         socket.join('drivers');
         activeDrivers[socket.id] = { driverId: socket.data.user.firebaseUid, lat: null, lng: null };
     });
-    socket.on('DRIVER_OFFLINE', () => goOffline(socket));
+    socket.on('DRIVER_OFFLINE', () => goOffline(io, socket));
     socket.on('DRIVER_LOCATION_UPDATE', (data) => handleDriverLocation(io, socket, data));
-    socket.on('disconnect', () => goOffline(socket));
+    socket.on('disconnect', () => goOffline(io, socket));
 }
 
 // Someone may be suspended while they are connecting, before disconnectUser() can find their socket.
@@ -76,7 +91,11 @@ function setupSocketManager(io) {
         socket.join(userRoom(user._id));
         if (user.role === 'ADMIN') socket.join('admins');
         if (user.role === 'PASSENGER') socket.join('passengers');
-        if (user.role === 'DRIVER') registerDriverEvents(io, socket);
+        if (user.role === 'DRIVER') {
+            registerDriverEvents(io, socket);
+        } else {
+            sendOnlineDrivers(socket);
+        }
 
         disconnectIfSuspended(socket);
     });

@@ -50,13 +50,27 @@ export default function AppMap({ pickup, setPickup, dropoff, setDropoff, selecti
     // Listen to real-time driver locations
     useEffect(() => {
         if (!socket) return;
-        socket.on('DRIVER_LOCATION_UPDATE', (data) => {
-            setDrivers(prev => ({
-                ...prev,
-                [data.driverId]: data.location // [lat, lng]
-            }));
-        });
-        return () => socket.off('DRIVER_LOCATION_UPDATE');
+
+        const clearDrivers = () => setDrivers({}); // the server sends the full list again after every connect
+        const handleLocation = ({ driverId, location }) => {
+            setDrivers((current) => ({ ...current, [driverId]: location })); // location is [lat, lng]
+        };
+        const handleOffline = ({ driverId }) => {
+            setDrivers((current) => {
+                const remaining = { ...current };
+                delete remaining[driverId];
+                return remaining;
+            });
+        };
+
+        socket.on('connect', clearDrivers);
+        socket.on('DRIVER_LOCATION_UPDATE', handleLocation);
+        socket.on('DRIVER_OFFLINE', handleOffline);
+        return () => {
+            socket.off('connect', clearDrivers);
+            socket.off('DRIVER_LOCATION_UPDATE', handleLocation);
+            socket.off('DRIVER_OFFLINE', handleOffline);
+        };
     }, [socket]);
 
     const [route, setRoute] = useState([]);

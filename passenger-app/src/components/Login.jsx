@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { auth, signInWithEmailAndPassword, createUserWithEmailAndPassword } from '../firebaseConfig';
 import { CarFront, Mail, Lock, Zap, Tag, MapPin, Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { api } from '../api';
 
-export default function Login({ onAuthSuccess }) {
+export default function Login() {
   const [isRegistering, setIsRegistering] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -13,26 +14,18 @@ export default function Login({ onAuthSuccess }) {
   const handleAuth = async (e) => {
     e.preventDefault();
     setError('');
+    if (isRegistering && !name.trim()) return setError('Please provide your full name');
+
     try {
-      let creds;
-      if (isRegistering) {
-        if (!name) return setError("Please provide your full name");
-        creds = await createUserWithEmailAndPassword(auth, email, password);
-        
-        await fetch('http://localhost:5000/api/user/sync', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                firebaseUid: creds.user.uid,
-                email: creds.user.email,
-                name: name,
-                role: 'PASSENGER'
-            })
-        });
-      } else {
-        creds = await signInWithEmailAndPassword(auth, email, password);
+      if (!isRegistering) {
+        await signInWithEmailAndPassword(auth, email, password);
+        return;
       }
-      onAuthSuccess();
+      await createUserWithEmailAndPassword(auth, email, password);
+      // The backend creates our user on this first request; Firebase only knows the email, so send the name.
+      await api('/api/user/me', { method: 'PUT', body: { name } })
+        // This form is already gone by now, so an error message inside it would not be seen.
+        .catch(() => alert('Your account was created, but your name was not saved. Please set it in your profile.'));
     } catch (err) {
       setError(err.message.replace('Firebase:', '').trim());
     }

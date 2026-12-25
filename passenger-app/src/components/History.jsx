@@ -1,22 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { Clock, X, MapPin, Navigation } from 'lucide-react';
+import { api } from '../api';
 
-export default function History({ user, onClose }) {
+export default function History({ onClose }) {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    fetch(`http://localhost:5000/api/rides/history/${user.uid}`)
-      .then(res => res.json())
-      .then(data => {
-         setHistory(data);
-         setLoading(false);
-      })
-      .catch(err => {
-         console.error(err);
-         setLoading(false);
-      });
-  }, [user]);
+    api('/api/rides/history')
+      .then(setHistory)
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
+  }, []);
 
   return (
     <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, background: 'var(--bg-color)', zIndex: 2000, display: 'flex', flexDirection: 'column' }}>
@@ -28,7 +24,10 @@ export default function History({ user, onClose }) {
         </div>
 
         <div style={{ padding: '32px', maxWidth: '600px', margin: '0 auto', width: '100%', overflowY: 'auto' }}>
-            {loading ? <p>Loading history...</p> : history.length === 0 ? <p style={{ color: 'var(--text-muted)' }}>No completed rides found.</p> : (
+            {loading && <p>Loading history...</p>}
+            {error && <p style={{ color: 'var(--danger)' }}>{error}</p>}
+            {!loading && !error && history.length === 0 && <p style={{ color: 'var(--text-muted)' }}>No rides found.</p>}
+            {history.length > 0 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                     {history.map(ride => (
                         <div key={ride._id} className="glass-panel" style={{ padding: '20px', borderRadius: '16px' }}>

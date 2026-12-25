@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMapEvents, Polyline } from 'react-leaflet';
 import L from 'leaflet';
-import { useSocket } from '../context/SocketContext';
+import { useSocket } from '../context/useSocket';
 
 // Custom icons
 const customIcon = new L.Icon({
@@ -52,7 +52,7 @@ export default function AppMap({ pickup, setPickup, dropoff, setDropoff, selecti
         socket.on('DRIVER_LOCATION_UPDATE', (data) => {
             setDrivers(prev => ({
                 ...prev,
-                [data.driverId]: data.location // { lat, lng }
+                [data.driverId]: data.location // [lat, lng]
             }));
         });
         return () => socket.off('DRIVER_LOCATION_UPDATE');
@@ -61,22 +61,22 @@ export default function AppMap({ pickup, setPickup, dropoff, setDropoff, selecti
     const [route, setRoute] = useState([]);
 
     useEffect(() => {
-        if (pickup && dropoff) {
-            fetch(`https://router.project-osrm.org/route/v1/driving/${pickup.lng},${pickup.lat};${dropoff.lng},${dropoff.lat}?overview=full&geometries=geojson`)
-              .then(res => res.json())
-              .then(data => {
-                  if (data.routes && data.routes[0]) {
-                      const coords = data.routes[0].geometry.coordinates;
-                      // OSRM returns [lng, lat], Leaflet wants [lat, lng]
-                      const latLngs = coords.map(c => [c[1], c[0]]);
-                      setRoute(latLngs);
-                  }
-              })
-              .catch(console.error);
-        } else {
-            setRoute([]);
-        }
+        if (!pickup || !dropoff) return;
+
+        fetch(`https://router.project-osrm.org/route/v1/driving/${pickup.lng},${pickup.lat};${dropoff.lng},${dropoff.lat}?overview=full&geometries=geojson`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.routes && data.routes[0]) {
+                    const coords = data.routes[0].geometry.coordinates;
+                    // OSRM returns [lng, lat], Leaflet wants [lat, lng]
+                    setRoute(coords.map(c => [c[1], c[0]]));
+                }
+            })
+            .catch(console.error);
     }, [pickup, dropoff]);
+
+    // The last route stays in state, so only draw it while both points are chosen.
+    const showRoute = pickup && dropoff && route.length > 0;
 
     return (
         <MapContainer center={center} zoom={14} className="map-container" zoomControl={false}>
@@ -107,7 +107,7 @@ export default function AppMap({ pickup, setPickup, dropoff, setDropoff, selecti
                 )
             })}
 
-            {route.length > 0 && <Polyline positions={route} color="var(--primary)" weight={5} opacity={0.8} />}
+            {showRoute && <Polyline positions={route} color="var(--primary)" weight={5} opacity={0.8} />}
         </MapContainer>
     );
 }

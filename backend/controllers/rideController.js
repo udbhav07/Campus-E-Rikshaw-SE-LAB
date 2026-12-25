@@ -1,27 +1,64 @@
 const Ride = require('../models/Ride');
 const User = require('../models/User');
+const { dispatchRide, emitRideUpdate } = require('../sockets/socketManager');
+const { calculateDistance, calculateFare, isValidPosition } = require('../utils/geoUtils');
+const { httpError } = require('../utils/httpError');
+
+const ACTIVE_STATUSES = ['REQUESTED', 'ACCEPTED', 'ARRIVED', 'ONGOING'];
+const MAX_RIDES_RETURNED = 50;
+
+// For each new status, the statuses a ride may move from.
+const ALLOWED_FROM = {
+    ACCEPTED: ['REQUESTED'],
+    ARRIVED: ['ACCEPTED'],
+    ONGOING: ['ARRIVED'],
+    COMPLETED: ['ONGOING'],
+    CANCELLED: ['REQUESTED', 'ACCEPTED', 'ARRIVED'],
+};
+
+// Checks for { type: 'Point', coordinates: [lng, lat] }. GeoJSON puts longitude first.
+const isPoint = (point) => {
+    if (point?.type !== 'Point' || !Array.isArray(point.coordinates)) return false;
+    const [lng, lat] = point.coordinates;
+    return isValidPosition(lat, lng);
+};
+
+// Keeps only the two fields we need, so clients can't store extra data in a ride.
+const toPoint = ({ coordinates: [lng, lat] }) => ({ type: 'Point', coordinates: [lng, lat] });
+
+const fareBetween = (pickup, drop) => {
+    const [pickupLng, pickupLat] = pickup.coordinates;
+    const [dropLng, dropLat] = drop.coordinates;
+    return calculateFare(calculateDistance(pickupLat, pickupLng, dropLat, dropLng));
+};
+
+// The rides a user takes part in: as the driver for drivers, as the passenger for everyone else.
+const ridesOf = (user) => (user.role === 'DRIVER' ? { driverId: user._id } : { passengerId: user._id });
 
 /**
- * Creates a new ride request from a passenger.
+ * Creates a ride for the logged-in passenger and sends it to nearby drivers.
  */
 const requestRide = async (req, res, next) => {
     try {
-        const { passengerId, pickupLocation, dropLocation } = req.body;
-        
-        // Find passenger to get Mongo _id. Schema requires ObjectId.
-        const user = await User.findOne({ firebaseUid: passengerId });
-        
-        if (!user) {
-            return res.status(404).json({ message: "Passenger not found" });
+        const { pickupLocation, dropLocation } = req.body;
+        if (!isPoint(pickupLocation) || !isPoint(dropLocation)) {
+            throw httpError(400, 'Valid pickup and drop locations are required');
         }
 
+        // shortcut: two requests at the very same moment can both pass this check; add a unique index if that happens.
+        const activeRide = await Ride.exists({ passengerId: req.user._id, status: { $in: ACTIVE_STATUSES } });
+        if (activeRide) throw httpError(409, 'You already have an active ride');
+
+        const pickup = toPoint(pickupLocation);
+        const drop = toPoint(dropLocation);
         const ride = await Ride.create({
-            passengerId: user._id,
-            pickupLocation,
-            dropLocation,
-            status: 'REQUESTED'
+            passengerId: req.user._id,
+            pickupLocation: pickup,
+            dropLocation: drop,
+            fare: fareBetween(pickup, drop),
         });
 
+        dispatchRide(req.app.get('io'), ride);
         res.status(201).json(ride);
     } catch (err) {
         next(err);
@@ -29,57 +66,62 @@ const requestRide = async (req, res, next) => {
 };
 
 /**
- * Updates the status of an existing ride (e.g., driver accepts, drops off).
+ * Builds the database filter that only matches the ride if this user may move it to this status now.
+ */
+const buildTransitionFilter = (rideId, status, user) => {
+    const filter = { _id: rideId, status: { $in: ALLOWED_FROM[status] } };
+
+    if (status === 'CANCELLED') {
+        filter.$or = [{ passengerId: user._id }, { driverId: user._id }];
+    } else if (status !== 'ACCEPTED') {
+        filter.driverId = user._id; // only the assigned driver can continue the ride
+    }
+    return filter;
+};
+
+/**
+ * Returns the driver details a passenger may see, or null when no driver is assigned yet.
+ */
+const getDriverInfo = async (driverId) => {
+    if (!driverId) return null;
+
+    const driver = await User.findById(driverId);
+    if (!driver) return null;
+    return {
+        name: driver.name,
+        vehicle: driver.campusId, // for drivers, campusId holds the vehicle plate
+        firebaseUid: driver.firebaseUid,
+    };
+};
+
+/**
+ * Moves a ride to its next status and tells everyone involved.
  */
 const updateRideStatus = async (req, res, next) => {
     try {
-        const { status, driverFirebaseUid } = req.body;
-        
-        let driverId = null;
-        let driverInfo = null;
-        
-        // Validate driver and block if suspended
-        if (driverFirebaseUid) {
-             const driver = await User.findOne({ firebaseUid: driverFirebaseUid });
-             
-             if (!driver) {
-                 return res.status(404).json({ message: 'Driver not found' });
-             }
-             
-             if (!driver.isActive) {
-                 return res.status(403).json({ message: 'Your driver account has been suspended by an Administrator.' });
-             }
-             
-             driverId = driver._id;
-             driverInfo = { 
-                 name: driver.name, 
-                 vehicle: driver.campusId, // mapping campusId to vehicle/license
-                 phone: driver.phone || 'N/A',
-                 firebaseUid: driver.firebaseUid 
-             };
+        const { status } = req.body;
+        if (typeof status !== 'string' || !Object.hasOwn(ALLOWED_FROM, status)) {
+            throw httpError(400, 'Invalid status');
+        }
+        if (status === 'ACCEPTED' && req.user.role !== 'DRIVER') {
+            throw httpError(403, 'Only drivers can accept rides');
         }
 
-        const payload = { status };
-        if (driverId) payload.driverId = driverId;
+        const changes = { status };
+        if (status === 'ACCEPTED') changes.driverId = req.user._id;
 
-        const filter = { _id: req.params.id };
-        
-        // Safety check to prevent multiple drivers from accepting the same request
-        if (status === 'ACCEPTED') {
-             filter.status = 'REQUESTED';
-        }
-
-        const ride = await Ride.findOneAndUpdate(
-            filter,
-            payload,
-            { new: true }
+        // Checking and updating in one database step means two drivers can't both accept the same ride.
+        const previousRide = await Ride.findOneAndUpdate(
+            buildTransitionFilter(req.params.id, status, req.user),
+            changes,
+            { new: false, runValidators: true } // return the ride as it was, to know its previous status
         );
-        
-        if (!ride) {
-            return res.status(400).json({ message: 'Ride is no longer available or was previously accepted.' });
-        }
+        if (!previousRide) throw httpError(409, 'Ride not available for this action');
 
-        // Return driver info alongside ride data for passenger UI update in one pass
+        const ride = await Ride.findById(previousRide._id);
+        const driverInfo = await getDriverInfo(ride.driverId);
+
+        emitRideUpdate(req.app.get('io'), ride, driverInfo, previousRide.status);
         res.json({ ride, driverInfo });
     } catch (err) {
         next(err);
@@ -87,24 +129,15 @@ const updateRideStatus = async (req, res, next) => {
 };
 
 /**
- * Fetches the ride history for a specific user (passenger or driver).
+ * Returns the logged-in user's rides, newest first.
  */
 const getRideHistory = async (req, res, next) => {
     try {
-        const user = await User.findOne({ firebaseUid: req.params.uid });
-        
-        if (!user) {
-            return res.status(404).json({ message: "User not found" });
-        }
-
-        // Determine query based on role
-        const query = user.role === 'DRIVER' ? { driverId: user._id } : { passengerId: user._id };
-        
-        const rides = await Ride.find(query)
+        const rides = await Ride.find(ridesOf(req.user))
             .populate('passengerId', 'name')
-            .populate('driverId', 'name campusId')
-            .sort({ createdAt: -1 });
-            
+            .populate('driverId', 'name campusId firebaseUid')
+            .sort({ createdAt: -1 })
+            .limit(MAX_RIDES_RETURNED);
         res.json(rides);
     } catch (err) {
         next(err);
@@ -112,15 +145,29 @@ const getRideHistory = async (req, res, next) => {
 };
 
 /**
- * Provides a summarized view of recent active rides across the system (primarily for Admin UI).
+ * Returns the logged-in user's unfinished ride, or null. Clients use it to restore the ride after a reload.
+ */
+const getCurrentRide = async (req, res, next) => {
+    try {
+        const ride = await Ride.findOne({ ...ridesOf(req.user), status: { $in: ACTIVE_STATUSES } })
+            .populate('passengerId', 'name')
+            .populate('driverId', 'name campusId firebaseUid')
+            .sort({ createdAt: -1 });
+        res.json(ride);
+    } catch (err) {
+        next(err);
+    }
+};
+
+/**
+ * Returns the most recent rides of all users, for the admin dashboard.
  */
 const getActiveRidesAdmin = async (req, res, next) => {
     try {
         const rides = await Ride.find()
-           .populate('driverId')
-           .sort({ createdAt: -1 })
-           .limit(50); // limit payload size
-           
+            .populate('driverId')
+            .sort({ createdAt: -1 })
+            .limit(MAX_RIDES_RETURNED);
         res.json(rides);
     } catch (err) {
         next(err);
@@ -128,18 +175,22 @@ const getActiveRidesAdmin = async (req, res, next) => {
 };
 
 /**
- * Submits rating and feedback for a finished ride.
+ * Saves the passenger's rating and feedback for their completed ride.
  */
 const submitRideFeedback = async (req, res, next) => {
     try {
         const { rating, feedback } = req.body;
-        
-        const ride = await Ride.findByIdAndUpdate(
-           req.params.id,
-           { rating, feedback },
-           { new: true }
+        if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+            throw httpError(400, 'Rating must be a whole number from 1 to 5');
+        }
+
+        const ride = await Ride.findOneAndUpdate(
+            { _id: req.params.id, passengerId: req.user._id, status: 'COMPLETED' },
+            { rating, feedback },
+            { new: true, runValidators: true }
         );
-        
+        if (!ride) throw httpError(404, 'Completed ride not found');
+
         res.json(ride);
     } catch (err) {
         next(err);
@@ -150,6 +201,7 @@ module.exports = {
     requestRide,
     updateRideStatus,
     getRideHistory,
+    getCurrentRide,
     getActiveRidesAdmin,
     submitRideFeedback
 };

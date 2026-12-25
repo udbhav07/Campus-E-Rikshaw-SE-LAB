@@ -2,6 +2,9 @@
  * Utility functions for geographical calculations.
  */
 
+const BASE_FARE = 10; // rupees
+const PER_KM = 8; // rupees
+
 /**
  * Calculates the distance between two geographical coordinates (latitude and longitude) using the Haversine formula.
  * 
@@ -23,6 +26,24 @@ function calculateDistance(lat1, lon1, lat2, lon2) {
     return 12742 * Math.asin(Math.sqrt(a)); // 2 * R; R = 6371 km
 }
 
+/**
+ * Calculates the ride fare in whole rupees.
+ */
+function calculateFare(km) {
+    return Math.round(BASE_FARE + PER_KM * km);
+}
+
+/**
+ * Checks that a latitude and longitude are real numbers within the limits of the map.
+ */
+function isValidPosition(lat, lng) {
+    return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+}
+
 module.exports = {
-    calculateDistance
+    BASE_FARE,
+    PER_KM,
+    calculateDistance,
+    calculateFare,
+    isValidPosition
 };

@@ -3,19 +3,16 @@ const router = express.Router();
 const rideController = require('../controllers/rideController');
 const { requireRole } = require('../middleware/authMiddleware');
 
-// Admin global tracking and recent history. Stays above the /:id routes so "active" is never read as an id.
+// Admin: recent rides of all users. Fixed paths stay above /:id so "active" is never read as an id.
 router.get('/active', requireRole('ADMIN'), rideController.getActiveRidesAdmin);
 
-// Create a new ride request
-router.post('/request', rideController.requestRide);
+// The logged-in user's own rides
+router.get('/history', rideController.getRideHistory);
+router.get('/current', rideController.getCurrentRide);
 
-// Update ride status (e.g. driver accepts)
+// Ride lifecycle
+router.post('/request', requireRole('PASSENGER'), rideController.requestRide);
 router.put('/:id/status', rideController.updateRideStatus);
-
-// Get User Ride History
-router.get('/history/:uid', rideController.getRideHistory);
-
-// Post Feedback & Rating
 router.put('/:id/rating', rideController.submitRideFeedback);
 
 module.exports = router;

@@ -83,7 +83,13 @@ function setupSocketManager(io) {
     });
 }
 
+// Filled in together with socket authentication
+function dispatchRide() {}
+function emitRideUpdate() {}
+
 module.exports = {
+    dispatchRide,
+    emitRideUpdate,
     setupSocketManager,
     activeDrivers // Exporting for debugging or extended use if necessary
 };

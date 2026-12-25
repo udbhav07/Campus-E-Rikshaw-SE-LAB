@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
 
+const RIDE_STATUSES = ['REQUESTED', 'ACCEPTED', 'ARRIVED', 'ONGOING', 'COMPLETED', 'CANCELLED'];
+
 const RideSchema = new mongoose.Schema({
     passengerId: {
         type: mongoose.Schema.Types.ObjectId,
@@ -20,7 +22,7 @@ const RideSchema = new mongoose.Schema({
     },
     status: {
         type: String,
-        enum: ['REQUESTED', 'ACCEPTED', 'ONGOING', 'COMPLETED', 'CANCELLED'],
+        enum: RIDE_STATUSES,
         default: 'REQUESTED',
     },
     fare: {

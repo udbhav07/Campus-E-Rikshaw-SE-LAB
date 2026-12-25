@@ -178,8 +178,17 @@ test('passenger and driver can cancel their own ride, strangers cannot', async (
   assert.strictEqual((await setStatus('d1', secondRideId, 'CANCELLED')).status, 200);
 });
 
-test('an ongoing ride cannot be cancelled → 409', async () => {
+test('after the trip started only the passenger can cancel, and can then book again', async () => {
   const rideId = await makeRide({ statuses: ['ACCEPTED', 'ARRIVED', 'ONGOING'] });
+
+  assert.strictEqual((await setStatus('d1', rideId, 'CANCELLED')).status, 409);
+  assert.strictEqual((await setStatus('p2', rideId, 'CANCELLED')).status, 409);
+  assert.strictEqual((await setStatus('p1', rideId, 'CANCELLED')).status, 200);
+  assert.strictEqual((await requestRide('p1')).status, 201);
+});
+
+test('a completed ride cannot be cancelled → 409', async () => {
+  const rideId = await makeRide({ statuses: ['ACCEPTED', 'ARRIVED', 'ONGOING', 'COMPLETED'] });
 
   const res = await setStatus('p1', rideId, 'CANCELLED');
 

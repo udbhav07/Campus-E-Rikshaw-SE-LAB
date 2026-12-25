@@ -11,7 +11,6 @@ const TEXT_BY_STATUS = {
  */
 export default function DriverCard({ ride, driver, onCancel }) {
   const { title, hint } = TEXT_BY_STATUS[ride.status];
-  const canCancel = ride.status !== 'ONGOING';
 
   return (
     <div className="animate-fade-in" style={{ padding: '12px 0' }}>
@@ -29,11 +28,9 @@ export default function DriverCard({ ride, driver, onCancel }) {
         </div>
       </div>
       <p style={{ marginTop: '20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '15px' }}>{hint}</p>
-      {canCancel && (
-        <button className="btn-decline" style={{ marginTop: '24px' }} onClick={onCancel}>
-          Cancel Trip
-        </button>
-      )}
+      <button className="btn-decline" style={{ marginTop: '24px' }} onClick={onCancel}>
+        Cancel Trip
+      </button>
     </div>
   );
 }

@@ -8,7 +8,7 @@ const { MONGO_DUPLICATE_KEY } = require('../utils/mongoErrors');
 
 const MAX_RIDES_RETURNED = 50;
 
-// For each new status, the statuses a ride may move from.
+// For each new status, the statuses a ride may move from. Passengers may also cancel from ONGOING, see below.
 const ALLOWED_FROM = {
     ACCEPTED: ['REQUESTED'],
     ARRIVED: ['ACCEPTED'],
@@ -70,14 +70,23 @@ const requestRide = async (req, res, next) => {
  * Builds the database filter that only matches the ride if this user may move it to this status now.
  */
 const buildTransitionFilter = (rideId, status, user) => {
-    const filter = { _id: rideId, status: { $in: ALLOWED_FROM[status] } };
+    const allowedStatuses = { $in: ALLOWED_FROM[status] };
 
-    if (status === 'CANCELLED') {
-        filter.$or = [{ passengerId: user._id }, { driverId: user._id }];
-    } else if (status !== 'ACCEPTED') {
-        filter.driverId = user._id; // only the assigned driver can continue the ride
+    if (status === 'ACCEPTED') {
+        return { _id: rideId, status: allowedStatuses };
     }
-    return filter;
+    if (status === 'CANCELLED') {
+        return {
+            _id: rideId,
+            $or: [
+                { driverId: user._id, status: allowedStatuses },
+                // The passenger can also cancel a started trip, so a driver who disappears can't leave them stuck.
+                { passengerId: user._id, status: { $in: ACTIVE_STATUSES } },
+            ],
+        };
+    }
+    // Only the assigned driver can move the ride forward.
+    return { _id: rideId, status: allowedStatuses, driverId: user._id };
 };
 
 /**

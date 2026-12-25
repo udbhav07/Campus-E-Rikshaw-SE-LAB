@@ -8,10 +8,11 @@ const STEP_BY_STATUS = {
 };
 
 /**
- * Shows the active ride and the button for its next step.
+ * Shows the active ride, the button for its next step, and a cancel button until the trip starts.
  */
-export default function ActiveRidePanel({ ride, onAdvance }) {
+export default function ActiveRidePanel({ ride, onAdvance, onCancel }) {
   const { title, button, nextStatus } = STEP_BY_STATUS[ride.status];
+  const canCancel = ride.status !== 'ONGOING';
 
   return (
     <div className="ride-request-modal active-hud animate-fade-in">
@@ -24,6 +25,9 @@ export default function ActiveRidePanel({ ride, onAdvance }) {
       <p style={{ color: 'var(--text-muted)', marginBottom: '28px', fontSize: '16px' }}>Follow navigation. Please proceed safely.</p>
 
       <button className="btn-primary" onClick={() => onAdvance(nextStatus)}>{button}</button>
+      {canCancel && (
+        <button className="btn-decline-solid" style={{ width: '100%', marginTop: '12px' }} onClick={onCancel}>Cancel Ride</button>
+      )}
     </div>
   );
 }

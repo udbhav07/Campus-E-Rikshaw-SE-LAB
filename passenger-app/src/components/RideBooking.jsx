@@ -130,6 +130,8 @@ export default function RideBooking() {
   }, []);
 
   const handleCancelClick = async () => {
+    if (activeRide.status === 'ONGOING' && !confirm('Your trip has already started. Cancel it anyway?')) return;
+
     const wasCancelled = await cancelRide(activeRide._id);
     if (!wasCancelled) alert('Could not cancel the ride. Please try again.');
   };

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import DriverMap from './DriverMap';
 import RideRequestModal from './RideRequestModal';
 import ActiveRidePanel from './ActiveRidePanel';
@@ -19,6 +19,7 @@ export default function DriverDashboard() {
   const [rideRequest, setRideRequest] = useState(null);
   const [activeRide, setActiveRide] = useState(null);
 
+  const rideCancelledHere = useRef(null); // id of the ride this tab cancelled, so we don't announce it to ourselves
   const [accountError, setAccountError] = useState('');
   const [locationError, setLocationError] = useState('');
 
@@ -79,7 +80,7 @@ export default function DriverDashboard() {
       }
       if (ride.status === 'CANCELLED' && ride._id === activeRide?._id) {
         setActiveRide(null);
-        alert('The ride was cancelled.');
+        if (ride._id !== rideCancelledHere.current) alert('The ride was cancelled.');
       }
     };
 
@@ -135,6 +136,19 @@ export default function DriverDashboard() {
     }
   };
 
+  const cancelRide = async () => {
+    if (!confirm('Cancel this ride? The passenger will have to book again.')) return;
+
+    rideCancelledHere.current = activeRide._id;
+    try {
+      await setRideStatus(activeRide._id, 'CANCELLED');
+      setActiveRide(null);
+    } catch (err) {
+      rideCancelledHere.current = null;
+      alert(err.message);
+    }
+  };
+
   return (
     <>
       <div style={{ position: 'absolute', bottom: '24px', left: '24px', zIndex: 1000 }}>
@@ -158,7 +172,7 @@ export default function DriverDashboard() {
       {rideRequest && !activeRide && (
         <RideRequestModal fare={rideRequest.fare} onAccept={acceptRide} onDecline={() => setRideRequest(null)} />
       )}
-      {activeRide && <ActiveRidePanel ride={activeRide} onAdvance={advanceRide} />}
+      {activeRide && <ActiveRidePanel ride={activeRide} onAdvance={advanceRide} onCancel={cancelRide} />}
     </>
   );
 }

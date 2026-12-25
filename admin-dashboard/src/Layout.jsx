@@ -1,6 +1,7 @@
 import React from 'react';
 import { Outlet, NavLink } from 'react-router-dom';
-import { LayoutDashboard, Users, Map, Settings, ShieldBan } from 'lucide-react';
+import { LayoutDashboard, Users, Map, LogOut, ShieldBan } from 'lucide-react';
+import { auth, signOut } from './firebaseConfig';
 
 export default function Layout({ isConnected, drivers }) {
   const navStyle = ({ isActive }) => ({
@@ -40,6 +41,9 @@ export default function Layout({ isConnected, drivers }) {
         </div>
 
         <div style={{ marginTop: 'auto', padding: '20px 16px' }}>
+             <button onClick={() => signOut(auth)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', width: '100%', padding: '12px', marginBottom: '16px', background: 'transparent', color: 'var(--danger)', border: '1px solid var(--panel-border)', borderRadius: '12px', cursor: 'pointer', fontSize: '14px' }}>
+               <LogOut size={18} /> Sign Out
+             </button>
              <p style={{ color: 'var(--text-muted)', fontSize: '12px', textAlign: 'center' }}>Campus Rides System v1.0</p>
         </div>
       </div>

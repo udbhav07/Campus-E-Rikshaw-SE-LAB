@@ -1,60 +1,46 @@
 import React, { useEffect, useState } from 'react';
+import { api } from './api';
+
+const EMPTY_FORM = { name: '', email: '', password: '', phone: '', license: '', vehiclePlate: '' };
 
 export default function Drivers({ suspensionsOnly = false }) {
-    const [drivers, setDrivers] = useState([]);
+    const [allDrivers, setAllDrivers] = useState([]);
+    const [error, setError] = useState('');
     const [showForm, setShowForm] = useState(false);
-    const [formData, setFormData] = useState({ name: '', email: '', password: '', phone: '', license: '', vehiclePlate: '' });
+    const [formData, setFormData] = useState(EMPTY_FORM);
+    const [formError, setFormError] = useState('');
 
-    const fetchDrivers = () => {
-        fetch('http://localhost:5000/api/admin/drivers')
-           .then(res => res.json())
-           .then(data => {
-               if (Array.isArray(data)) {
-                   if (suspensionsOnly) {
-                       setDrivers(data.filter(d => !d.isActive));
-                   } else {
-                       setDrivers(data);
-                   }
-               } else {
-                   console.error("Expected array from /api/admin/drivers but got:", data);
-                   setDrivers([]); // Fallback to empty array to avoid .map crash
-               }
-           })
-           .catch(err => {
-               console.error(err);
-               setDrivers([]);
-           });
-    };
+    const drivers = suspensionsOnly ? allDrivers.filter((driver) => !driver.isActive) : allDrivers;
+
+    const fetchDrivers = () =>
+        api('/api/admin/drivers')
+            .then(setAllDrivers)
+            .catch((err) => setError(err.message));
 
     useEffect(() => {
         fetchDrivers();
-    }, [suspensionsOnly]);
+    }, []);
 
-    const toggleSuspend = (id) => {
-        fetch(`http://localhost:5000/api/admin/drivers/${id}/suspend`, { method: 'PUT' })
-           .then(() => fetchDrivers())
-           .catch(console.error);
+    const toggleSuspend = async (id) => {
+        setError('');
+        try {
+            await api(`/api/admin/drivers/${id}/suspend`, { method: 'PUT' });
+            await fetchDrivers();
+        } catch (err) {
+            setError(err.message);
+        }
     };
 
     const handleRegister = async (e) => {
         e.preventDefault();
+        setFormError('');
         try {
-            const res = await fetch('http://localhost:5000/api/admin/register-driver', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(formData)
-            });
-            if (res.ok) {
-                alert("Driver successfully registered!");
-                setShowForm(false);
-                setFormData({ name: '', email: '', password: '', phone: '', license: '', vehiclePlate: '' });
-                fetchDrivers();
-            } else {
-                const data = await res.json();
-                alert("Error: " + data.error);
-            }
-        } catch(err) {
-            console.error(err);
+            await api('/api/admin/register-driver', { method: 'POST', body: formData });
+            setShowForm(false);
+            setFormData(EMPTY_FORM);
+            await fetchDrivers();
+        } catch (err) {
+            setFormError(err.message);
         }
     };
 
@@ -69,9 +55,12 @@ export default function Drivers({ suspensionsOnly = false }) {
                 )}
             </div>
 
+            {error && <p role="alert" style={{ color: 'var(--danger)', marginBottom: '16px' }}>{error}</p>}
+
             {showForm && (
                 <div className="data-table-container" style={{ padding: '32px', marginBottom: '32px' }}>
                     <h3 style={{ marginBottom: '24px', fontSize: '20px' }}>Register Driver</h3>
+                    {formError && <p role="alert" style={{ color: 'var(--danger)', marginBottom: '16px' }}>{formError}</p>}
                     <form onSubmit={handleRegister} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
                         <input type="text" placeholder="Full Name" required value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} style={{ padding: '16px', borderRadius: '12px', background: 'var(--bg-color)', border: '1px solid var(--panel-border)', color: '#fff', outline: 'none' }} />
                         <input type="email" placeholder="Email Address" required value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} style={{ padding: '16px', borderRadius: '12px', background: 'var(--bg-color)', border: '1px solid var(--panel-border)', color: '#fff', outline: 'none' }} />

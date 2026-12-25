@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline } from 'react-leaflet';
 import L from 'leaflet';
 import { useOutletContext } from 'react-router-dom';
+import { api } from './api';
 
 const driverIcon = new L.Icon({
     iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-gold.png',
@@ -13,10 +14,12 @@ const driverIcon = new L.Icon({
 // A localized component to fetch and render dynamic road routes using OSRM, mimicking exactly what drivers see.
 function RealtimePolyline({ startLoc, endLoc, color }) {
     const [route, setRoute] = useState([]);
-    
+    const [startLat, startLng] = startLoc;
+    const [endLat, endLng] = endLoc;
+
+    // Depends on the numbers, not the arrays: new arrays arrive on every render and would reload the route each time.
     useEffect(() => {
-        if (!startLoc || !endLoc) return;
-        fetch(`https://router.project-osrm.org/route/v1/driving/${startLoc[1]},${startLoc[0]};${endLoc[1]},${endLoc[0]}?overview=full&geometries=geojson`)
+        fetch(`https://router.project-osrm.org/route/v1/driving/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson`)
             .then(res => res.json())
             .then(data => {
                 if (data.routes && data.routes[0]) {
@@ -25,7 +28,7 @@ function RealtimePolyline({ startLoc, endLoc, color }) {
                 }
             })
             .catch(console.error);
-    }, [startLoc, endLoc]);
+    }, [startLat, startLng, endLat, endLng]);
 
     if (route.length === 0) {
         // Fallback to straight line while loading
@@ -42,9 +45,8 @@ export default function DashboardMap() {
 
   useEffect(() => {
      const fetchActive = () => {
-         fetch('http://localhost:5000/api/rides/active')
-            .then(res => res.json())
-            .then(data => setActiveRides(data))
+         api('/api/rides/active')
+            .then(setActiveRides)
             .catch(console.error);
      };
      fetchActive();

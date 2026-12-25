@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, AreaChart, Area } from 'recharts';
+import { XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area } from 'recharts';
+import { api } from './api';
 
 export default function Analytics() {
     const [data, setData] = useState(null);
+    const [error, setError] = useState('');
 
     useEffect(() => {
-        fetch('http://localhost:5000/api/admin/analytics')
-           .then(res => res.json())
-           .then(setData)
-           .catch(console.error);
+        api('/api/admin/analytics')
+            .then(setData)
+            .catch((err) => setError(err.message));
     }, []);
 
+    if (error) return <div className="content-padding">{error}</div>;
     if (!data) return <div className="content-padding">Loading Analytics Data...</div>;
 
     return (

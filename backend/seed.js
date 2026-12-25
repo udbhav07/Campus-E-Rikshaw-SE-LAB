@@ -7,13 +7,13 @@ dotenv.config({ path: require('path').join(__dirname, '../.env') });
 
 const seedDatabase = async () => {
     try {
-        await mongoose.connect(process.env.MONGO_URI, {
-            useNewUrlParser: true,
-            useUnifiedTopology: true,
-        });
+        if (process.env.NODE_ENV === 'production') {
+            throw new Error('refusing to wipe production DB');
+        }
+
+        await mongoose.connect(process.env.MONGO_URI);
 
         console.log('Connected to DB. Clearing old mock data...');
-        // Only clear users with mock emails if we want to be safe, but we'll just clear all here for dev.
         await User.deleteMany();
         await Ride.deleteMany();
 

@@ -1,18 +1,16 @@
 const admin = require('firebase-admin');
 
-try {
-  // Graceful initialization relying on environment variables.
-  // Because Firebase Admin expects a structured private key, we re-parse any escaped newlines if passed in ENV.
+// Tests replace admin.auth() with a stub, so they need no real credentials.
+// Everywhere else a bad key must crash startup instead of failing on the first login.
+if (process.env.NODE_ENV !== 'test') {
   admin.initializeApp({
     credential: admin.credential.cert({
       projectId: process.env.FIREBASE_PROJECT_ID,
       clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+      // The key is stored on one line in .env, so turn each literal \n back into a line break.
       privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
     }),
   });
-  console.log('Firebase Admin Initialized Successfully.');
-} catch (error) {
-  console.log('Firebase Admin Init skipped or failed (Ensure .env contains standard Admin SDK creds).');
 }
 
 module.exports = admin;

@@ -1,17 +1,16 @@
+// Load env vars first: the modules below read them as soon as they are required.
+require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
+
 const express = require('express');
 const http = require('http');
 const cors = require('cors');
-const dotenv = require('dotenv');
 const { Server } = require('socket.io');
 const connectDB = require('./config/db');
 const { setupSocketManager } = require('./sockets/socketManager');
-
-// Load env vars
-dotenv.config({ path: require('path').join(__dirname, '../.env') });
-require('./firebaseAdmin'); // Initialize Firebase Admin SDK globally
-
-// Connect to database
-connectDB();
+const authRoutes = require('./routes/authRoutes');
+const rideRoutes = require('./routes/rideRoutes');
+const adminRoutes = require('./routes/adminRoutes');
+const userRoutes = require('./routes/userRoutes');
 
 const app = express();
 const server = http.createServer(app);
@@ -20,38 +19,26 @@ const server = http.createServer(app);
 app.use(cors());
 app.use(express.json());
 
-// Socket.io initialization
+// Real-time sockets
 const io = new Server(server, {
   cors: {
     origin: '*',
     methods: ['GET', 'POST']
   }
 });
-
-// Setup Real-time sockets
 setupSocketManager(io);
 
-// Make io accessible to routes
+// Make io accessible to controllers through req.app.get('io')
 app.set('io', io);
 
-// Import Routes
-const authRoutes = require('./routes/authRoutes');
-const rideRoutes = require('./routes/rideRoutes');
-const adminRoutes = require('./routes/adminRoutes');
-const userRoutes = require('./routes/userRoutes');
-
-// Mount routes
+// Routes
+app.get('/', (req, res) => res.json({ message: 'E-Rickshaw API is running' }));
 app.use('/api/auth', authRoutes);
 app.use('/api/rides', rideRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/user', userRoutes);
 
-// Base route
-app.get('/', (req, res) => res.json({ message: 'E-Rickshaw API is running' }));
-
-/** * NOMINAL CHANGE: Global Error Handling 
- * This prevents the server from leaking sensitive data during a crash.
- */
+// Global error handler. Express recognises it by its four arguments.
 app.use((err, req, res, next) => {
   const status = err.status || 500;
   console.error(`[Error] ${err.message}`);
@@ -61,8 +48,20 @@ app.use((err, req, res, next) => {
   });
 });
 
-const PORT = process.env.PORT || 5000;
+/**
+ * Connects to the database, then starts accepting requests.
+ */
+async function start() {
+  await connectDB();
+  const port = process.env.PORT || 5000;
+  server.listen(port, () => {
+    console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${port}`);
+  });
+}
 
-server.listen(PORT, () => {
-  console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
-});
+// Tests import this file without starting it; only `node server.js` starts it.
+if (require.main === module) {
+  start();
+}
+
+module.exports = { app, server, io };

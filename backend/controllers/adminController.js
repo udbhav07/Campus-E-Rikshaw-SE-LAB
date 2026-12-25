@@ -1,6 +1,6 @@
 const User = require('../models/User');
 const Ride = require('../models/Ride');
-const adminAuth = require('firebase-admin').auth();
+const admin = require('../firebaseAdmin');
 
 /**
  * Retrieves all registered drivers.
@@ -41,14 +41,14 @@ const registerDriver = async (req, res) => {
         const { email, password, name, phone, license, vehiclePlate } = req.body;
 
         // 1. Create purely via Backend Admin SDK
-        const userRecord = await adminAuth.createUser({
+        const userRecord = await admin.auth().createUser({
             email,
             password,
             displayName: name
         });
 
         // 2. Add custom claims for role management
-        await adminAuth.setCustomUserClaims(userRecord.uid, { role: 'DRIVER' });
+        await admin.auth().setCustomUserClaims(userRecord.uid, { role: 'DRIVER' });
 
         // 3. Save matching MongoDB document
         const newDriver = await User.create({

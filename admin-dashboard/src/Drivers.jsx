@@ -73,12 +73,13 @@ export default function Drivers({ suspensionsOnly = false }) {
                 </div>
             )}
             
-            <div className="data-table-container" style={{ marginTop: 0 }}>
+            <div className="data-table-container" style={{ marginTop: 0, overflowX: 'auto' }}>
                 <table className="data-table">
                     <thead>
                         <tr>
                             <th>Driver Name</th>
-                            <th>Email Address</th>
+                            <th>Contact</th>
+                            <th>Vehicle and License</th>
                             <th>Firebase UID</th>
                             <th>Status Indicator</th>
                             <th>Administrative Action</th>
@@ -88,7 +89,14 @@ export default function Drivers({ suspensionsOnly = false }) {
                         {drivers.map(driver => (
                             <tr key={driver._id}>
                                 <td>{driver.name}</td>
-                                <td>{driver.email}</td>
+                                <td>
+                                    {driver.email}
+                                    <div style={{ color: 'var(--text-muted)', fontSize: '13px' }}>{driver.phone || 'No phone'}</div>
+                                </td>
+                                <td>
+                                    {driver.campusId || 'No vehicle'}
+                                    <div style={{ color: 'var(--text-muted)', fontSize: '13px' }}>{driver.license || 'No license'}</div>
+                                </td>
                                 <td style={{ fontFamily: 'monospace', fontSize: '13px', color: 'var(--text-muted)' }}>{driver.firebaseUid}</td>
                                 <td>
                                     <span className={`badge ${driver.isActive ? 'badge-active' : 'badge-danger'}`}>

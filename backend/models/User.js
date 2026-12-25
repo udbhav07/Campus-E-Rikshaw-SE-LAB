@@ -23,6 +23,12 @@ const UserSchema = new mongoose.Schema({
     campusId: {
         type: String, // e.g. student roll number
     },
+    phone: {
+        type: String, // drivers only
+    },
+    license: {
+        type: String, // drivers only
+    },
     isActive: {
         type: Boolean,
         default: true,

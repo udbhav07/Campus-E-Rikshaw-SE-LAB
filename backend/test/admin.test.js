@@ -4,7 +4,7 @@ const request = require('supertest');
 const User = require('../models/User');
 const { startServer, stubFirebase, bearer, makeUser, resetDb } = require('./helpers');
 
-const NEW_DRIVER = { email: 'x@y.z', password: 'secret123', name: 'Xavier', vehiclePlate: 'JH-10' };
+const NEW_DRIVER = { email: 'x@y.z', password: 'secret123', name: 'Xavier', phone: '9876543210', license: 'DL-42', vehiclePlate: 'JH-10' };
 
 let api;
 let fakeAuth;
@@ -50,6 +50,15 @@ test('register-driver creates DRIVER with Firebase uid', async () => {
   assert.strictEqual(res.status, 201);
   assert.strictEqual(res.body.role, 'DRIVER');
   assert.strictEqual(res.body.firebaseUid, 'fb_x@y.z');
+});
+
+test('register-driver saves phone, licence and vehicle', async () => {
+  await request(api.url).post('/api/admin/register-driver').set(bearer('admin')).send(NEW_DRIVER);
+
+  const driver = await User.findOne({ email: NEW_DRIVER.email });
+  assert.strictEqual(driver.phone, '9876543210');
+  assert.strictEqual(driver.license, 'DL-42');
+  assert.strictEqual(driver.campusId, 'JH-10');
 });
 
 test('register-driver without a password → 400', async () => {

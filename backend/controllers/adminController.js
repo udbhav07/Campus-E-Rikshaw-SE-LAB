@@ -82,7 +82,7 @@ const rollBackFirebaseDriver = async (uid) => {
  */
 const registerDriver = async (req, res, next) => {
     try {
-        const { email, password, name, vehiclePlate } = req.body;
+        const { email, password, name, phone, license, vehiclePlate } = req.body;
         if (!email || !password || !name) throw httpError(400, 'Name, email and password are required');
 
         const { uid } = await createFirebaseDriver({ email, password, name });
@@ -92,6 +92,8 @@ const registerDriver = async (req, res, next) => {
                 firebaseUid: uid,
                 email,
                 name,
+                phone,
+                license,
                 role: 'DRIVER',
                 campusId: vehiclePlate, // for drivers, campusId holds the vehicle plate
             });

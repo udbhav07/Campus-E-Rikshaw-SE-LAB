@@ -5,7 +5,7 @@ import ActiveRidePanel from './ActiveRidePanel';
 import { useSocket } from '../context/useSocket';
 import { api } from '../api';
 
-const DEFAULT_LOCATION = [28.6139, 77.2090]; // [lat, lng], shown until the browser reports a position
+const CAMPUS_CENTER = [23.8149, 86.4426]; // [lat, lng] of IIT (ISM) Dhanbad, shown until the browser reports a position
 const REQUEST_VISIBLE_MS = 25 * 1000;
 const ONLINE_KEY = 'isOnline'; // kept in sessionStorage so a page reload doesn't take the driver offline
 
@@ -15,7 +15,7 @@ const ONLINE_KEY = 'isOnline'; // kept in sessionStorage so a page reload doesn'
 export default function DriverDashboard() {
   const { socket, isConnected } = useSocket();
   const [isOnline, setIsOnline] = useState(sessionStorage.getItem(ONLINE_KEY) === 'true');
-  const [location, setLocation] = useState(DEFAULT_LOCATION);
+  const [location, setLocation] = useState(CAMPUS_CENTER);
   const [rideRequest, setRideRequest] = useState(null);
   const [activeRide, setActiveRide] = useState(null);
 

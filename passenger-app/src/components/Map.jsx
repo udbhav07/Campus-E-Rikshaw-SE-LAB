@@ -3,6 +3,9 @@ import { MapContainer, TileLayer, Marker, Popup, useMapEvents, Polyline } from '
 import L from 'leaflet';
 import { useSocket } from '../context/useSocket';
 
+const CAMPUS_CENTER = [23.8149, 86.4426]; // [lat, lng] of IIT (ISM) Dhanbad
+const CAMPUS_ZOOM = 16; // the whole campus fits on screen
+
 // Custom icons
 const customIcon = new L.Icon({
     iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
@@ -41,8 +44,6 @@ function LocationMarker({ pickup, setPickup, dropoff, setDropoff, selectingMode 
 }
 
 export default function AppMap({ pickup, setPickup, dropoff, setDropoff, selectingMode, activeRide, assignedDriver }) {
-    // Default campus coordinates (example: generic center)
-    const [center] = useState([28.6139, 77.2090]); 
     const { socket } = useSocket();
     const [drivers, setDrivers] = useState({});
 
@@ -79,7 +80,7 @@ export default function AppMap({ pickup, setPickup, dropoff, setDropoff, selecti
     const showRoute = pickup && dropoff && route.length > 0;
 
     return (
-        <MapContainer center={center} zoom={14} className="map-container" zoomControl={false}>
+        <MapContainer center={CAMPUS_CENTER} zoom={CAMPUS_ZOOM} className="map-container" zoomControl={false}>
             <TileLayer
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>'
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

@@ -4,6 +4,9 @@ import L from 'leaflet';
 import { useOutletContext } from 'react-router-dom';
 import { api } from './api';
 
+const CAMPUS_CENTER = [23.8149, 86.4426]; // [lat, lng] of IIT (ISM) Dhanbad
+const CAMPUS_ZOOM = 16; // the whole campus fits on screen
+
 const driverIcon = new L.Icon({
     iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-gold.png',
     shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
@@ -69,7 +72,7 @@ export default function DashboardMap() {
 
       <div style={{ display: 'flex', gap: '24px', flex: 1, minHeight: 0 }}>
         <div className="data-table-container" style={{ flex: 1, marginTop: 0, padding: 0, position: 'relative' }}>
-            <MapContainer center={[28.6139, 77.2090]} zoom={14} className="map-container" zoomControl={false} style={{ flex: 1, height: '100%', borderRadius: '20px' }}>
+            <MapContainer center={CAMPUS_CENTER} zoom={CAMPUS_ZOOM} className="map-container" zoomControl={false} style={{ flex: 1, height: '100%', borderRadius: '20px' }}>
               <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
               
               {Object.entries(drivers).map(([id, loc]) => {

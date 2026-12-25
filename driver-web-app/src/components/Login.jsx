@@ -1,11 +1,8 @@
 import React, { useState } from 'react';
-import { auth, signInWithEmailAndPassword, createUserWithEmailAndPassword } from '../firebaseConfig';
-import { syncUserWithBackend } from '../services/apiService';
+import { auth, signInWithEmailAndPassword } from '../firebaseConfig';
 import { CarFront, Mail, Lock, ShieldCheck, Banknote, Clock8, Eye, EyeOff, ArrowRight } from 'lucide-react';
 
-export default function Login({ onAuthSuccess }) {
-  const [isRegistering, setIsRegistering] = useState(false);
-  const [name, setName] = useState('');
+export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -15,27 +12,8 @@ export default function Login({ onAuthSuccess }) {
     e.preventDefault();
     setError('');
     try {
-      if (isRegistering) {
-        if (!name) return setError("Please provide your full name");
-        
-        // 1. Create user in Firebase Auth
-        const creds = await createUserWithEmailAndPassword(auth, email, password);
-        
-        // 2. Sync new user to MongoDB backend
-        await syncUserWithBackend({
-            firebaseUid: creds.user.uid,
-            email: creds.user.email,
-            name: name,
-            role: 'DRIVER'
-        });
-      } else {
-        // 1. Sign in with Firebase Auth
-        await signInWithEmailAndPassword(auth, email, password);
-      }
-      
-      onAuthSuccess();
+      await signInWithEmailAndPassword(auth, email, password);
     } catch (err) {
-      // Clean up Firebase error messages for better UX
       setError(err.message.replace('Firebase:', '').trim());
     }
   };
@@ -91,18 +69,6 @@ export default function Login({ onAuthSuccess }) {
           )}
 
           <form onSubmit={handleAuth}>
-            {isRegistering && (
-              <div className="input-group">
-                  <input 
-                    type="text" 
-                    placeholder="Full Name" 
-                    value={name} 
-                    onChange={(e) => setName(e.target.value)} 
-                    required 
-                  />
-              </div>
-            )}
-            
             <div className="input-group">
               <Mail size={18} color="#64748b" className="input-icon" />
               <input  
@@ -131,18 +97,16 @@ export default function Login({ onAuthSuccess }) {
               </div>
             </div>
             
-            {!isRegistering && (
-              <div className="auth-options">
-                <label className="remember-me">
-                  <input type="checkbox" />
-                  Remember me
-                </label>
-                <span className="forgot-password">Forgot Password?</span>
-              </div>
-            )}
+            <div className="auth-options">
+              <label className="remember-me">
+                <input type="checkbox" />
+                Remember me
+              </label>
+              <span className="forgot-password">Forgot Password?</span>
+            </div>
 
             <button type="submit" className="btn-primary">
-              {isRegistering ? 'Register Now' : 'Sign In'}
+              Sign In
               <ArrowRight size={18} />
             </button>
           </form>
@@ -162,15 +126,7 @@ export default function Login({ onAuthSuccess }) {
           </div>
 
           <div className="auth-footer">
-            <span className="footer-text">
-              {isRegistering ? 'Already have an account?' : "New here?"}
-            </span>
-            <span 
-              className="footer-link"
-              onClick={() => setIsRegistering(!isRegistering)}
-            >
-              {isRegistering ? 'Sign In' : 'Register Now'}
-            </span>
+            <span className="footer-text">Accounts are created by the campus admin</span>
           </div>
 
         </div>
@@ -178,5 +134,3 @@ export default function Login({ onAuthSuccess }) {
     </div>
   );
 }
-
-

@@ -1,41 +1,33 @@
 import React, { useState, useEffect } from 'react';
 import { User as UserIcon, Save, X } from 'lucide-react';
+import { api } from '../api';
 
-export default function Profile({ user, onClose }) {
+export default function Profile({ onClose }) {
   const [profileData, setProfileData] = useState({ name: '', email: '', vehicle: '' });
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
-    fetch(`http://localhost:5000/api/user/${user.uid}`)
-      .then(res => res.json())
-      .then(data => {
-         setProfileData({
-             name: data.name || '',
-             email: data.email || user.email,
-             vehicle: data.campusId || '' // using campusId field to store vehicle temporarily for schema simplicity, or we should update schema
-         });
-         setLoading(false);
-      })
-      .catch(err => {
-         console.error(err);
-         setLoading(false);
-      });
-  }, [user]);
+    api('/api/user/me')
+      .then((data) => setProfileData({ name: data.name, email: data.email, vehicle: data.campusId || '' }))
+      .catch((err) => setMessage(err.message))
+      .finally(() => setLoading(false));
+  }, []);
 
-  const handleSave = (e) => {
-      e.preventDefault();
-      fetch(`http://localhost:5000/api/user/${user.uid}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-              name: profileData.name,
-              campusId: profileData.vehicle // Using campusId field as generic metadata for the driver's vehicle
-          })
-      })
-      .then(res => res.json())
-      .then(() => setMessage('Profile updated successfully!'))
-      .catch(() => setMessage('Failed to update profile.'));
+  const handleSave = async (e) => {
+    e.preventDefault();
+    try {
+      await api('/api/user/me', {
+        method: 'PUT',
+        body: {
+          name: profileData.name,
+          campusId: profileData.vehicle, // for drivers, campusId holds the vehicle details
+        },
+      });
+      setMessage('Profile updated successfully!');
+    } catch (err) {
+      setMessage(err.message);
+    }
   };
 
   return (

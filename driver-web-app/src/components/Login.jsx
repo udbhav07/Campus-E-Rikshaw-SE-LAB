@@ -73,14 +73,14 @@ export default function Login() {
               <Mail size={18} color="#64748b" className="input-icon" />
               <input  
                 type="email" 
-                placeholder="Email or Phone Number" 
+                placeholder="Email" 
                 value={email} 
                 onChange={(e) => setEmail(e.target.value)} 
                 required 
               />
             </div>
             
-            <div className="input-group" style={{ marginBottom: '16px' }}>
+            <div className="input-group" style={{ marginBottom: '28px' }}>
               <Lock size={18} color="#64748b" className="input-icon" />
               <input 
                 type={showPassword ? "text" : "password"} 
@@ -97,33 +97,11 @@ export default function Login() {
               </div>
             </div>
             
-            <div className="auth-options">
-              <label className="remember-me">
-                <input type="checkbox" />
-                Remember me
-              </label>
-              <span className="forgot-password">Forgot Password?</span>
-            </div>
-
             <button type="submit" className="btn-primary">
               Sign In
               <ArrowRight size={18} />
             </button>
           </form>
-
-          <div className="social-divider">
-              <div className="divider-line"></div>
-              <span className="divider-text">or continue with</span>
-          </div>
-          
-          <div className="social-buttons">
-              <button className="btn-social">
-                <span className="social-icon google">G</span> Google
-              </button>
-              <button className="btn-social">
-                <span className="social-icon facebook">f</span> Facebook
-              </button>
-          </div>
 
           <div className="auth-footer">
             <span className="footer-text">Accounts are created by the campus admin</span>

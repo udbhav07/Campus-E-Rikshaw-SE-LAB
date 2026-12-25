@@ -483,99 +483,8 @@ h1, h2, h3, h4, h5, h6 {
   display: flex;
 }
 
-.auth-options {
-  display: flex; 
-  justify-content: space-between; 
-  align-items: center; 
-  margin-bottom: 28px;
-}
-
-.remember-me {
-  display: flex; 
-  align-items: center; 
-  color: #cbd5e1; 
-  font-size: 13px; 
-  cursor: pointer;
-}
-
-.remember-me input {
-  margin-right: 8px; 
-  accent-color: #4f46e5;
-}
-
-.forgot-password {
-  color: #4f46e5; 
-  font-size: 13px; 
-  cursor: pointer; 
-  font-weight: 600;
-}
-
-.social-divider {
-  margin-top: 32px; 
-  position: relative; 
-  text-align: center;
-}
-
-.divider-line {
-  border-top: 1px solid rgba(255,255,255,0.06); 
-  position: absolute; 
-  top: 50%; 
-  left: 0; 
-  right: 0; 
-  z-index: 1;
-}
-
-.divider-text {
-  background: #141824; 
-  padding: 0 12px; 
-  font-size: 12px; 
-  color: #64748b; 
-  position: relative; 
-  z-index: 2;
-}
-
-.social-buttons {
-  display: flex; 
-  gap: 16px; 
-  margin-top: 24px; 
-  margin-bottom: 32px;
-}
-
-.btn-social {
-  flex: 1; 
-  padding: 14px; 
-  border-radius: 12px; 
-  border: 1px solid rgba(255,255,255,0.05); 
-  background: #1a202c; 
-  color: #fff; 
-  font-size: 14px; 
-  font-weight: 600; 
-  cursor: pointer; 
-  display: flex; 
-  justify-content: center; 
-  align-items: center; 
-  gap: 8px; 
-  transition: all 0.2s;
-}
-
-.btn-social:hover {
-  background: rgba(255,255,255,0.05);
-}
-
-.social-icon {
-  font-weight: 900; 
-  font-size: 18px;
-}
-
-.social-icon.google {
-  color: #ea4335;
-}
-
-.social-icon.facebook {
-  color: #1877f2;
-}
-
 .auth-footer {
+  margin-top: 32px;
   text-align: center;
 }
 
@@ -584,10 +493,3 @@ h1, h2, h3, h4, h5, h6 {
   font-size: 13px;
 }
 
-.footer-link {
-  color: #4f46e5; 
-  cursor: pointer; 
-  font-weight: 600; 
-  font-size: 13px; 
-  margin-left: 6px;
-}

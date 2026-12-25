@@ -98,14 +98,14 @@ export default function Login() {
               <Mail size={18} color="#64748b" style={{ marginLeft: '12px' }}/>
               <input  
                 type="email" 
-                placeholder="Email or Phone Number" 
+                placeholder="Email" 
                 value={email} 
                 onChange={(e) => setEmail(e.target.value)} 
                 required 
               />
             </div>
             
-            <div className="input-group" style={{ marginBottom: '16px' }}>
+            <div className="input-group" style={{ marginBottom: '28px' }}>
               <Lock size={18} color="#64748b" style={{ marginLeft: '12px' }}/>
               <input 
                 type={showPassword ? "text" : "password"} 
@@ -122,37 +122,13 @@ export default function Login() {
               </div>
             </div>
             
-            {!isRegistering && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px' }}>
-                <label style={{ display: 'flex', alignItems: 'center', color: '#cbd5e1', fontSize: '13px', cursor: 'pointer' }}>
-                  <input type="checkbox" style={{ marginRight: '8px', accentColor: '#d946ef' }} />
-                  Remember me
-                </label>
-                <span style={{ color: '#d946ef', fontSize: '13px', cursor: 'pointer', fontWeight: '600' }}>Forgot Password?</span>
-              </div>
-            )}
-
             <button type="submit" className="btn-primary">
               {isRegistering ? 'Register Now' : 'Sign In'}
               <ArrowRight size={18} />
             </button>
           </form>
 
-          <div style={{ marginTop: '32px', position: 'relative', textAlign: 'center' }}>
-              <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', position: 'absolute', top: '50%', left: '0', right: '0', zIndex: 1 }}></div>
-              <span style={{ background: '#15111b', padding: '0 12px', fontSize: '12px', color: '#64748b', position: 'relative', zIndex: 2 }}>or continue with</span>
-          </div>
-          
-          <div style={{ display: 'flex', gap: '16px', marginTop: '24px', marginBottom: '32px' }}>
-              <button style={{ flex: 1, padding: '14px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)', background: '#1c1624', color: '#fff', fontSize: '14px', fontWeight: '600', cursor: 'pointer', display:'flex', justifyContent:'center', alignItems:'center', gap:'8px', transition: 'all 0.2s' }} onMouseOver={e=>e.currentTarget.style.background='rgba(255,255,255,0.05)'} onMouseOut={e=>e.currentTarget.style.background='#1c1624'}>
-                <span style={{color:'#ea4335', fontWeight: '900', fontSize: '18px'}}>G</span> Google
-              </button>
-              <button style={{ flex: 1, padding: '14px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)', background: '#1c1624', color: '#fff', fontSize: '14px', fontWeight: '600', cursor: 'pointer', display:'flex', justifyContent:'center', alignItems:'center', gap:'8px', transition: 'all 0.2s' }} onMouseOver={e=>e.currentTarget.style.background='rgba(255,255,255,0.05)'} onMouseOut={e=>e.currentTarget.style.background='#1c1624'}>
-                <span style={{color:'#1877f2', fontWeight: '900', fontSize: '18px'}}>f</span> Facebook
-              </button>
-          </div>
-
-          <div style={{ textAlign: 'center' }}>
+          <div style={{ textAlign: 'center', marginTop: '32px' }}>
             <span style={{ color: '#94a3b8', fontSize: '13px' }}>
               {isRegistering ? 'Already have an account?' : "New here?"}
             </span>

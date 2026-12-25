@@ -28,14 +28,14 @@ Built for the Software Engineering lab.
 
 Passengers set pickup and drop points by tapping the map or searching for a place, request a ride, see the fare (₹10 plus ₹8 per km), and follow the assigned driver on the map. After the trip they rate the driver. Each passenger also has a profile page and a ride history.
 
-Drivers go online to receive requests from passengers within 2 km. If no driver is that close, the request goes to every online driver. A driver can accept or decline, then follows an OSRM route to the pickup and on to the destination, marking the ride as arrived, started and completed along the way.
+Drivers go online to receive requests from passengers within 2 km. If no driver is that close, the request goes to every online driver. A driver who comes online later sees the requests that are still waiting. A driver can accept or decline, then follows an OSRM route to the pickup and on to the destination, marking the ride as arrived, started and completed along the way.
 
 Admins see live driver positions and recent rides on a map, register and suspend drivers, and view a chart of rides per day.
 
 ## How it works
 
 - Every API request and live connection carries a Firebase login token. The backend checks it and looks up the user's role in MongoDB: `PASSENGER`, `DRIVER` or `ADMIN`.
-- A ride moves through `REQUESTED → ACCEPTED → ARRIVED → ONGOING → COMPLETED`, or is `CANCELLED`. Only the backend decides which steps are allowed and what the fare is.
+- A ride moves through `REQUESTED → ACCEPTED → ARRIVED → ONGOING → COMPLETED`, or is `CANCELLED`. The passenger can cancel until the ride is completed, the driver until the trip starts. Only the backend decides which steps are allowed and what the fare is.
 - After saving a change, the backend sends it over Socket.IO to the passenger and driver of that ride.
 
 ## Setup

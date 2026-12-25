@@ -1,8 +1,11 @@
+const Ride = require('../models/Ride');
 const User = require('../models/User');
 const { userFromToken } = require('../middleware/authMiddleware');
 const { calculateDistance, isValidPosition } = require('../utils/geoUtils');
 
 const MAX_PICKUP_DISTANCE_KM = 2;
+const REQUEST_LIFETIME_MS = 3 * 60 * 1000; // the passenger app gives up after the same time
+const MAX_WAITING_RIDES = 20;
 
 // Drivers who are online right now: socketId -> { driverId, lat, lng }. lat and lng are null until the first location.
 // shortcut: kept in memory, so it only works with one server process; move it to Redis to run several.
@@ -44,6 +47,58 @@ function sendOnlineDrivers(socket) {
     }
 }
 
+function isNearby(driver, pickup) {
+    if (driver.lat === null) return false; // no location received yet
+    return calculateDistance(pickup.lat, pickup.lng, driver.lat, driver.lng) <= MAX_PICKUP_DISTANCE_KM;
+}
+
+// GeoJSON stores [lng, lat]; the clients expect { lat, lng }.
+function toLatLng({ coordinates: [lng, lat] }) {
+    return { lat, lng };
+}
+
+function findNearbySocketIds(ride) {
+    const pickup = toLatLng(ride.pickupLocation);
+    return Object.keys(activeDrivers).filter((socketId) => isNearby(activeDrivers[socketId], pickup));
+}
+
+function toRideRequest(ride) {
+    return {
+        rideId: ride._id,
+        pickup: toLatLng(ride.pickupLocation),
+        dropoff: toLatLng(ride.dropLocation),
+        fare: ride.fare
+    };
+}
+
+/**
+ * Sends a new ride to the drivers near the pickup, or to every online driver if none are near.
+ */
+function dispatchRide(io, ride) {
+    const nearbySocketIds = findNearbySocketIds(ride);
+    const receivers = nearbySocketIds.length > 0 ? nearbySocketIds : 'drivers';
+    io.to(receivers).emit('NEW_RIDE_REQUEST', toRideRequest(ride));
+}
+
+// Shows a driver who just came online the rides that are still waiting, by the same rule as dispatchRide.
+async function sendWaitingRides(socket) {
+    try {
+        const waitingRides = await Ride.find({
+            status: 'REQUESTED',
+            createdAt: { $gte: new Date(Date.now() - REQUEST_LIFETIME_MS) }
+        }).sort({ createdAt: 1 }).limit(MAX_WAITING_RIDES);
+
+        for (const ride of waitingRides) {
+            const nearbySocketIds = findNearbySocketIds(ride);
+            if (nearbySocketIds.length === 0 || nearbySocketIds.includes(socket.id)) {
+                socket.emit('NEW_RIDE_REQUEST', toRideRequest(ride));
+            }
+        }
+    } catch (err) {
+        console.error('Could not send the waiting rides to a driver:', err);
+    }
+}
+
 function handleDriverLocation(io, socket, data) {
     const driver = activeDrivers[socket.id];
     if (!driver || !Array.isArray(data?.location)) return;
@@ -51,12 +106,16 @@ function handleDriverLocation(io, socket, data) {
     const [lat, lng] = data.location;
     if (!isValidPosition(lat, lng)) return;
 
+    const isFirstLocation = driver.lat === null;
     driver.lat = lat;
     driver.lng = lng;
     io.to('admins').to('passengers').emit('DRIVER_LOCATION_UPDATE', {
         driverId: driver.driverId,
         location: [lat, lng]
     });
+
+    // Wait for the first location, because it decides which rides are near.
+    if (isFirstLocation) sendWaitingRides(socket);
 }
 
 function registerDriverEvents(io, socket) {
@@ -98,33 +157,6 @@ function setupSocketManager(io) {
         }
 
         disconnectIfSuspended(socket);
-    });
-}
-
-function isNearby(driver, pickup) {
-    if (driver.lat === null) return false; // no location received yet
-    return calculateDistance(pickup.lat, pickup.lng, driver.lat, driver.lng) <= MAX_PICKUP_DISTANCE_KM;
-}
-
-// GeoJSON stores [lng, lat]; the clients expect { lat, lng }.
-function toLatLng({ coordinates: [lng, lat] }) {
-    return { lat, lng };
-}
-
-/**
- * Sends a new ride to the drivers near the pickup, or to every online driver if none are near.
- */
-function dispatchRide(io, ride) {
-    const pickup = toLatLng(ride.pickupLocation);
-    const nearbySocketIds = Object.keys(activeDrivers)
-        .filter((socketId) => isNearby(activeDrivers[socketId], pickup));
-    const receivers = nearbySocketIds.length > 0 ? nearbySocketIds : 'drivers';
-
-    io.to(receivers).emit('NEW_RIDE_REQUEST', {
-        rideId: ride._id,
-        pickup,
-        dropoff: toLatLng(ride.dropLocation),
-        fare: ride.fare
     });
 }
 

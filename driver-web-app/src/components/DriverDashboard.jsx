@@ -16,7 +16,7 @@ export default function DriverDashboard() {
   const { socket, isConnected } = useSocket();
   const [isOnline, setIsOnline] = useState(sessionStorage.getItem(ONLINE_KEY) === 'true');
   const [location, setLocation] = useState(CAMPUS_CENTER);
-  const [rideRequest, setRideRequest] = useState(null);
+  const [rideRequests, setRideRequests] = useState([]); // waiting requests; the driver sees the first one
   const [activeRide, setActiveRide] = useState(null);
 
   const rideCancelledHere = useRef(null); // id of the ride this tab cancelled, so we don't announce it to ourselves
@@ -37,8 +37,12 @@ export default function DriverDashboard() {
     sessionStorage.setItem(ONLINE_KEY, online);
     if (!online) {
       socket?.emit('DRIVER_OFFLINE');
-      setRideRequest(null);
+      setRideRequests([]);
     }
+  };
+
+  const removeRequest = (rideId) => {
+    setRideRequests((requests) => requests.filter((request) => request.rideId !== rideId));
   };
 
   // Load the ride after a page reload, and after a reconnect because we may have missed updates.
@@ -73,11 +77,17 @@ export default function DriverDashboard() {
   useEffect(() => {
     if (!socket) return;
 
+    const handleNewRequest = (newRequest) => {
+      setRideRequests((requests) => {
+        // The server may send a request again after a reconnect.
+        const isKnown = requests.some((request) => request.rideId === newRequest.rideId);
+        return isKnown ? requests : [...requests, newRequest];
+      });
+    };
+
     const handleRideUpdate = ({ ride }) => {
       // Someone took or cancelled the request we are looking at.
-      if (ride.status !== 'REQUESTED') {
-        setRideRequest((request) => (request?.rideId === ride._id ? null : request));
-      }
+      if (ride.status !== 'REQUESTED') removeRequest(ride._id);
       if (ride.status === 'CANCELLED' && ride._id === activeRide?._id) {
         setActiveRide(null);
         if (ride._id !== rideCancelledHere.current) alert('The ride was cancelled.');
@@ -91,21 +101,22 @@ export default function DriverDashboard() {
       alert('The server disconnected you. Your account may be suspended; contact the campus admin.');
     };
 
-    socket.on('NEW_RIDE_REQUEST', setRideRequest);
+    socket.on('NEW_RIDE_REQUEST', handleNewRequest);
     socket.on('RIDE_STATUS_UPDATED', handleRideUpdate);
     socket.on('disconnect', handleDisconnect);
     return () => {
-      socket.off('NEW_RIDE_REQUEST', setRideRequest);
+      socket.off('NEW_RIDE_REQUEST', handleNewRequest);
       socket.off('RIDE_STATUS_UPDATED', handleRideUpdate);
       socket.off('disconnect', handleDisconnect);
     };
   }, [socket, activeRide]);
 
   // Hide a request the driver doesn't answer in time.
+  const rideRequest = rideRequests[0];
   useEffect(() => {
     if (!rideRequest) return;
 
-    const timer = setTimeout(() => setRideRequest(null), REQUEST_VISIBLE_MS);
+    const timer = setTimeout(() => removeRequest(rideRequest.rideId), REQUEST_VISIBLE_MS);
     return () => clearTimeout(timer);
   }, [rideRequest]);
 
@@ -116,7 +127,7 @@ export default function DriverDashboard() {
     try {
       const { ride } = await setRideStatus(rideRequest.rideId, 'ACCEPTED');
       setActiveRide(ride);
-      setRideRequest(null);
+      setRideRequests([]);
     } catch (err) {
       alert(err.message);
     }
@@ -170,7 +181,7 @@ export default function DriverDashboard() {
       <DriverMap location={location} activeRide={activeRide} />
 
       {rideRequest && !activeRide && (
-        <RideRequestModal fare={rideRequest.fare} onAccept={acceptRide} onDecline={() => setRideRequest(null)} />
+        <RideRequestModal fare={rideRequest.fare} onAccept={acceptRide} onDecline={() => removeRequest(rideRequest.rideId)} />
       )}
       {activeRide && <ActiveRidePanel ride={activeRide} onAdvance={advanceRide} onCancel={cancelRide} />}
     </>

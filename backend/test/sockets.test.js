@@ -2,8 +2,10 @@ const { test, before, after, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert');
 const { once } = require('node:events');
 const { setTimeout: wait } = require('node:timers/promises');
+const mongoose = require('mongoose');
 const request = require('supertest');
 const { io: connectClient } = require('socket.io-client');
+const Ride = require('../models/Ride');
 const User = require('../models/User');
 const { activeDrivers } = require('../sockets/socketManager');
 const { startServer, stubFirebase, bearer, makeUser, resetDb } = require('./helpers');
@@ -292,4 +294,51 @@ test('someone who connects later gets the drivers who are already online', async
   await waitUntil(() => locations.length === 1);
 
   assert.deepStrictEqual(locations, [{ driverId: 'd1', location: AT_PICKUP }]);
+});
+
+test('a driver who comes online later gets the waiting request', async () => {
+  const ride = await requestRide('p1');
+  const driver = await connectAs('d1');
+  const requests = record(driver, 'NEW_RIDE_REQUEST');
+
+  driver.emit('DRIVER_ONLINE');
+  driver.emit('DRIVER_LOCATION_UPDATE', { location: AT_PICKUP });
+  driver.emit('DRIVER_LOCATION_UPDATE', { location: AT_PICKUP });
+  await wait(SILENCE_MS);
+
+  assert.deepStrictEqual(requests.map((request) => request.rideId), [ride._id]); // sent once, not on every move
+});
+
+test('a late driver does not get taken or expired requests', async () => {
+  await connectDriverAt('d1', AT_PICKUP);
+  const takenRide = await requestRide('p1');
+  await setStatus('d1', takenRide._id, 'ACCEPTED');
+  const expiredRide = await requestRide('p2');
+  await Ride.collection.updateOne(
+    { _id: new mongoose.Types.ObjectId(expiredRide._id) },
+    { $set: { createdAt: new Date(Date.now() - 4 * 60 * 1000) } }
+  );
+  await makeUser({ uid: 'p3' });
+  const waitingRide = await requestRide('p3');
+  const lateDriver = await connectAs('d2');
+  const requests = record(lateDriver, 'NEW_RIDE_REQUEST');
+
+  lateDriver.emit('DRIVER_ONLINE');
+  lateDriver.emit('DRIVER_LOCATION_UPDATE', { location: AT_PICKUP });
+  await wait(SILENCE_MS);
+
+  assert.deepStrictEqual(requests.map((request) => request.rideId), [waitingRide._id]);
+});
+
+test('a late driver who is far away does not get a request that a nearby driver can take', async () => {
+  await connectDriverAt('d1', AT_PICKUP);
+  await requestRide('p1');
+  const lateDriver = await connectAs('d2');
+  const requests = record(lateDriver, 'NEW_RIDE_REQUEST');
+
+  lateDriver.emit('DRIVER_ONLINE');
+  lateDriver.emit('DRIVER_LOCATION_UPDATE', { location: FAR_AWAY });
+  await wait(SILENCE_MS);
+
+  assert.deepStrictEqual(requests, []);
 });

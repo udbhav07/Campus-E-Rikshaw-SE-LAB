@@ -5,6 +5,9 @@ const { disconnectUser, emitRideUpdate } = require('../sockets/socketManager');
 const { httpError } = require('../utils/httpError');
 const { MONGO_DUPLICATE_KEY } = require('../utils/mongoErrors');
 
+const CHART_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const CAMPUS_TIMEZONE = 'Asia/Kolkata';
 const FIREBASE_INPUT_ERRORS = ['auth/email-already-exists', 'auth/invalid-email', 'auth/invalid-password'];
 
 /**
@@ -108,30 +111,47 @@ const registerDriver = async (req, res, next) => {
     }
 };
 
+// Returns the last 7 dates in campus time, oldest first, like '2026-12-25'.
+const getChartDays = () => {
+    const days = [];
+    for (let daysAgo = CHART_DAYS - 1; daysAgo >= 0; daysAgo--) {
+        const date = new Date(Date.now() - daysAgo * DAY_MS);
+        days.push(date.toLocaleDateString('en-CA', { timeZone: CAMPUS_TIMEZONE })); // en-CA writes YYYY-MM-DD
+    }
+    return days;
+};
+
 /**
- * Provides analytical data for the admin dashboard.
+ * Counts the rides on each of the last 7 days. Days without rides are included as 0.
+ */
+const getRidesPerDay = async () => {
+    const counts = await Ride.aggregate([
+        { $match: { createdAt: { $gte: new Date(Date.now() - CHART_DAYS * DAY_MS) } } },
+        {
+            $group: {
+                _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: CAMPUS_TIMEZONE } },
+                count: { $sum: 1 }
+            }
+        }
+    ]);
+
+    return getChartDays().map((date) => {
+        const day = counts.find((entry) => entry._id === date);
+        return { date, rides: day ? day.count : 0 };
+    });
+};
+
+/**
+ * Returns ride totals and the rides per day for the admin dashboard.
  */
 const getAnalytics = async (req, res, next) => {
     try {
         const totalRides = await Ride.countDocuments();
         const completedRides = await Ride.countDocuments({ status: 'COMPLETED' });
         const cancelledRides = await Ride.countDocuments({ status: 'CANCELLED' });
-        
-        // Aggregate rides per day for chart visualization
-        const ridesOverTime = await Ride.aggregate([
-            {
-                $group: {
-                    _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
-                    count: { $sum: 1 }
-                }
-            },
-            { $sort: { _id: 1 } }
-        ]);
+        const chartData = await getRidesPerDay();
 
-        res.json({
-            totals: { totalRides, completedRides, cancelledRides },
-            chartData: ridesOverTime.map(d => ({ date: d._id, rides: d.count }))
-        });
+        res.json({ totals: { totalRides, completedRides, cancelledRides }, chartData });
     } catch (err) {
         next(err);
     }

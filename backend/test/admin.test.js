@@ -1,10 +1,13 @@
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert');
 const request = require('supertest');
+const Ride = require('../models/Ride');
 const User = require('../models/User');
 const { startServer, stubFirebase, bearer, makeUser, resetDb } = require('./helpers');
 
 const NEW_DRIVER = { email: 'x@y.z', password: 'secret123', name: 'Xavier', phone: '9876543210', license: 'DL-42', vehiclePlate: 'JH-10' };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 let api;
 let fakeAuth;
@@ -111,4 +114,24 @@ test('only drivers can be suspended', async () => {
   const res = await request(api.url).put(`/api/admin/drivers/${admin._id}/suspend`).set(bearer('admin'));
 
   assert.strictEqual(res.status, 404);
+});
+
+test('analytics chart covers exactly the last 7 days, including days without rides', async () => {
+  const passenger = await User.findOne({ firebaseUid: 'passenger' });
+  const point = { type: 'Point', coordinates: [86.44, 23.81] };
+  for (const daysAgo of [0, 0, 6, 8]) {
+    await Ride.create({
+      passengerId: passenger._id,
+      pickupLocation: point,
+      dropLocation: point,
+      status: 'COMPLETED',
+      createdAt: new Date(Date.now() - daysAgo * DAY_MS),
+    });
+  }
+
+  const res = await request(api.url).get('/api/admin/analytics').set(bearer('admin'));
+
+  assert.strictEqual(res.status, 200);
+  assert.deepStrictEqual(res.body.chartData.map((day) => day.rides), [1, 0, 0, 0, 0, 0, 2]);
+  assert.strictEqual(res.body.totals.totalRides, 4); // the totals still count every ride
 });

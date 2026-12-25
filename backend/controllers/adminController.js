@@ -5,19 +5,19 @@ const admin = require('../firebaseAdmin');
 /**
  * Retrieves all registered drivers.
  */
-const getAllDrivers = async (req, res) => {
+const getAllDrivers = async (req, res, next) => {
     try {
         const drivers = await User.find({ role: 'DRIVER' });
         res.json(drivers);
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        next(err);
     }
 };
 
 /**
  * Toggles the active/suspended status of a specific driver.
  */
-const toggleDriverSuspension = async (req, res) => {
+const toggleDriverSuspension = async (req, res, next) => {
     try {
         const driver = await User.findById(req.params.id);
         if (!driver) {
@@ -28,7 +28,7 @@ const toggleDriverSuspension = async (req, res) => {
         await driver.save();
         res.json(driver);
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        next(err);
     }
 };
 
@@ -36,7 +36,7 @@ const toggleDriverSuspension = async (req, res) => {
  * Registers a new driver from the Admin portal.
  * Creates the user in Firebase Auth and MongoDB.
  */
-const registerDriver = async (req, res) => {
+const registerDriver = async (req, res, next) => {
     try {
         const { email, password, name, phone, license, vehiclePlate } = req.body;
 
@@ -62,15 +62,14 @@ const registerDriver = async (req, res) => {
 
         res.status(201).json(newDriver);
     } catch (err) {
-        console.error("Admin Reg Error:", err);
-        res.status(500).json({ error: err.message });
+        next(err);
     }
 };
 
 /**
  * Provides analytical data for the admin dashboard.
  */
-const getAnalytics = async (req, res) => {
+const getAnalytics = async (req, res, next) => {
     try {
         const totalRides = await Ride.countDocuments();
         const completedRides = await Ride.countDocuments({ status: 'COMPLETED' });
@@ -92,7 +91,7 @@ const getAnalytics = async (req, res) => {
             chartData: ridesOverTime.map(d => ({ date: d._id, rides: d.count }))
         });
     } catch (err) {
-        res.status(500).json({ error: err.message });
+        next(err);
     }
 };
 

@@ -4,7 +4,7 @@ const User = require('../models/User');
 /**
  * Creates a new ride request from a passenger.
  */
-const requestRide = async (req, res) => {
+const requestRide = async (req, res, next) => {
     try {
         const { passengerId, pickupLocation, dropLocation } = req.body;
         
@@ -24,14 +24,14 @@ const requestRide = async (req, res) => {
 
         res.status(201).json(ride);
     } catch (err) {
-        res.status(500).json({ message: 'Error requesting ride', error: err.message });
+        next(err);
     }
 };
 
 /**
  * Updates the status of an existing ride (e.g., driver accepts, drops off).
  */
-const updateRideStatus = async (req, res) => {
+const updateRideStatus = async (req, res, next) => {
     try {
         const { status, driverFirebaseUid } = req.body;
         
@@ -82,14 +82,14 @@ const updateRideStatus = async (req, res) => {
         // Return driver info alongside ride data for passenger UI update in one pass
         res.json({ ride, driverInfo });
     } catch (err) {
-        res.status(500).json({ message: 'Error updating ride status', error: err.message });
+        next(err);
     }
 };
 
 /**
  * Fetches the ride history for a specific user (passenger or driver).
  */
-const getRideHistory = async (req, res) => {
+const getRideHistory = async (req, res, next) => {
     try {
         const user = await User.findOne({ firebaseUid: req.params.uid });
         
@@ -107,14 +107,14 @@ const getRideHistory = async (req, res) => {
             
         res.json(rides);
     } catch (err) {
-        res.status(500).json({ message: 'Error fetching ride history', error: err.message });
+        next(err);
     }
 };
 
 /**
  * Provides a summarized view of recent active rides across the system (primarily for Admin UI).
  */
-const getActiveRidesAdmin = async (req, res) => {
+const getActiveRidesAdmin = async (req, res, next) => {
     try {
         const rides = await Ride.find()
            .populate('driverId')
@@ -123,14 +123,14 @@ const getActiveRidesAdmin = async (req, res) => {
            
         res.json(rides);
     } catch (err) {
-        res.status(500).json({ message: 'Error fetching active rides data', error: err.message });
+        next(err);
     }
 };
 
 /**
  * Submits rating and feedback for a finished ride.
  */
-const submitRideFeedback = async (req, res) => {
+const submitRideFeedback = async (req, res, next) => {
     try {
         const { rating, feedback } = req.body;
         
@@ -142,7 +142,7 @@ const submitRideFeedback = async (req, res) => {
         
         res.json(ride);
     } catch (err) {
-        res.status(500).json({ message: 'Error submitting feedback', error: err.message });
+        next(err);
     }
 };
 

@@ -39,7 +39,6 @@ function stubFirebase() {
     async createUser({ email }) {
       return { uid: `fb_${email}` };
     },
-    async setCustomUserClaims() {},
     async deleteUser(uid) {
       fakeAuth.deletedUids.push(uid);
     },

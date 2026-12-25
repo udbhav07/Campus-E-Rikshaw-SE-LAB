@@ -1,8 +1,7 @@
 const admin = require('../firebaseAdmin');
 const User = require('../models/User');
 const { httpError } = require('../utils/httpError');
-
-const MONGO_DUPLICATE_KEY = 11000;
+const { MONGO_DUPLICATE_KEY } = require('../utils/mongoErrors');
 
 async function verifyFirebaseToken(token) {
   try {

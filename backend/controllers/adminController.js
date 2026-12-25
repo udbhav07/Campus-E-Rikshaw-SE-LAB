@@ -1,6 +1,10 @@
 const User = require('../models/User');
 const Ride = require('../models/Ride');
 const admin = require('../firebaseAdmin');
+const { httpError } = require('../utils/httpError');
+const { MONGO_DUPLICATE_KEY } = require('../utils/mongoErrors');
+
+const FIREBASE_INPUT_ERRORS = ['auth/email-already-exists', 'auth/invalid-email', 'auth/invalid-password'];
 
 /**
  * Retrieves all registered drivers.
@@ -15,15 +19,13 @@ const getAllDrivers = async (req, res, next) => {
 };
 
 /**
- * Toggles the active/suspended status of a specific driver.
+ * Suspends an active driver, or reactivates a suspended one.
  */
 const toggleDriverSuspension = async (req, res, next) => {
     try {
-        const driver = await User.findById(req.params.id);
-        if (!driver) {
-            return res.status(404).json({ message: 'Driver not found' });
-        }
-        
+        const driver = await User.findOne({ _id: req.params.id, role: 'DRIVER' });
+        if (!driver) throw httpError(404, 'Driver not found');
+
         driver.isActive = !driver.isActive;
         await driver.save();
         res.json(driver);
@@ -33,34 +35,53 @@ const toggleDriverSuspension = async (req, res, next) => {
 };
 
 /**
- * Registers a new driver from the Admin portal.
- * Creates the user in Firebase Auth and MongoDB.
+ * Creates the driver's login in Firebase. Turns "bad input" errors from Firebase into a 400.
+ */
+const createFirebaseDriver = async ({ email, password, name }) => {
+    try {
+        return await admin.auth().createUser({ email, password, displayName: name });
+    } catch (err) {
+        if (FIREBASE_INPUT_ERRORS.includes(err.code)) throw httpError(400, err.message);
+        throw err;
+    }
+};
+
+/**
+ * Deletes a Firebase login whose MongoDB user could not be saved.
+ */
+const rollBackFirebaseDriver = async (uid) => {
+    try {
+        await admin.auth().deleteUser(uid);
+    } catch (err) {
+        // Only log: the caller must still report the original problem.
+        console.error(`Could not delete Firebase user ${uid}; delete it by hand`, err);
+    }
+};
+
+/**
+ * Registers a new driver in Firebase Auth and MongoDB. If MongoDB fails, the Firebase login is removed again.
  */
 const registerDriver = async (req, res, next) => {
     try {
-        const { email, password, name, phone, license, vehiclePlate } = req.body;
+        const { email, password, name, vehiclePlate } = req.body;
+        if (!email || !password || !name) throw httpError(400, 'Name, email and password are required');
 
-        // 1. Create purely via Backend Admin SDK
-        const userRecord = await admin.auth().createUser({
-            email,
-            password,
-            displayName: name
-        });
+        const { uid } = await createFirebaseDriver({ email, password, name });
 
-        // 2. Add custom claims for role management
-        await admin.auth().setCustomUserClaims(userRecord.uid, { role: 'DRIVER' });
-
-        // 3. Save matching MongoDB document
-        const newDriver = await User.create({
-            firebaseUid: userRecord.uid,
-            email: email,
-            name: name,
-            role: 'DRIVER',
-            campusId: vehiclePlate, // repurposing campusId for vehiclePlate/license
-            isActive: true
-        });
-
-        res.status(201).json(newDriver);
+        try {
+            const newDriver = await User.create({
+                firebaseUid: uid,
+                email,
+                name,
+                role: 'DRIVER',
+                campusId: vehiclePlate, // for drivers, campusId holds the vehicle plate
+            });
+            res.status(201).json(newDriver);
+        } catch (err) {
+            await rollBackFirebaseDriver(uid);
+            if (err.code === MONGO_DUPLICATE_KEY) throw httpError(409, 'This email is already used by another account');
+            throw err;
+        }
     } catch (err) {
         next(err);
     }

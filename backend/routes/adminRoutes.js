@@ -1,17 +1,14 @@
 const express = require('express');
 const router = express.Router();
 const adminController = require('../controllers/adminController');
+const { requireRole } = require('../middleware/authMiddleware');
 
-// Get all drivers
+// Every route in this file is for admins only
+router.use(requireRole('ADMIN'));
+
 router.get('/drivers', adminController.getAllDrivers);
-
-// Toggle driver suspension
 router.put('/drivers/:id/suspend', adminController.toggleDriverSuspension);
-
-// Admin-controlled driver registration
 router.post('/register-driver', adminController.registerDriver);
-
-// Get analytics data
 router.get('/analytics', adminController.getAnalytics);
 
 module.exports = router;

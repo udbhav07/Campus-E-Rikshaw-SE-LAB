@@ -1,7 +1,4 @@
 const admin = require('firebase-admin');
-const dotenv = require('dotenv');
-
-dotenv.config();
 
 try {
   // Graceful initialization relying on environment variables.

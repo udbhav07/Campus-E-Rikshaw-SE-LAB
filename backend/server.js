@@ -7,7 +7,7 @@ const connectDB = require('./config/db');
 const { setupSocketManager } = require('./sockets/socketManager');
 
 // Load env vars
-dotenv.config();
+dotenv.config({ path: require('path').join(__dirname, '../.env') });
 require('./firebaseAdmin'); // Initialize Firebase Admin SDK globally
 
 // Connect to database

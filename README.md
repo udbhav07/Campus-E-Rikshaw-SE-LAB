@@ -1,93 +1,62 @@
-# 🛺 Campus E-Rickshaw Ride Booking System
+# Campus E-Rickshaw Ride Booking
 
-A comprehensive, end-to-end ride-booking platform tailored for campus electric rickshaws. This system streamlines the commute experience for students and staff while providing drivers with an efficient way to manage rides and earnings.
+A ride-booking system for the electric rickshaws on a college campus. Students and staff book a ride from a map, nearby drivers get the request in real time, and campus admins manage drivers and watch rides live.
 
-## 🚀 Overview
+Built for the Software Engineering lab.
 
-The **Campus E-Rickshaw System** is built with a modern microservices-style architecture, featuring a robust real-time backend and multiple specialized frontend applications. It delivers a premium, Uber-level experience with cinematic dark-themed UIs and high-performance real-time tracking.
-
-## 🛠️ Technology Stack
+## Stack
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Backend** | Node.js, Express, MongoDB (Mongoose), Socket.IO, Firebase Admin |
-| **Frontend (Web)** | React 18+, Vite, TailwindCSS (for some modules), Lucide Icons |
-| **Mobile (Driver)** | React Native, Expo |
-| **Authentication** | Firebase Auth (Google & Email/Password) |
-| **Maps & Routing** | Leaflet, OpenStreetMap, OSRM (Open Source Routing Machine) |
+| Backend | Node.js, Express, MongoDB (Mongoose), Socket.IO, Firebase Admin |
+| Web apps | React, Vite, Leaflet, Recharts, Lucide icons |
+| Auth | Firebase Auth (email and password) |
+| Maps | OpenStreetMap tiles, Nominatim for place search, OSRM for routes |
 
-## 📦 Project Structure
+## Project structure
 
 ```bash
-├── admin-dashboard    # Centralized control panel for campus administrators
-├── backend            # Real-time API server (Logic, DB, WebSockets)
-├── driver-app         # Mobile application for rickshaw drivers (Expo)
-├── driver-web-app     # Web-based terminal for rickshaw drivers
-└── passenger-app      # Web application for students/staff to book rides
+├── backend            # REST API and Socket.IO server
+├── passenger-app      # web app for students and staff
+├── driver-web-app     # web app for drivers
+├── admin-dashboard    # web app for campus admins
+└── docs               # SRS, HLD, testing plan, Firebase setup
 ```
 
-## ✨ Key Features
+## Features
 
-### 👤 Passenger Experience
-- **Cinematic UI**: Premium dark-themed login with glassmorphic elements.
-- **Fast Booking**: One-tap ride requests with proximity-based driver matching.
-- **Live Tracking**: Real-time visualization of the rickshaw's location on the map.
-- **Affordable Travel**: Transparent pricing tailored for campus needs.
+Passengers set pickup and drop points by tapping the map or searching for a place, request a ride, and see the assigned driver on the map. After the trip they rate the driver. Each passenger also has a profile page and a ride history.
 
-### 🆔 Driver Capabilities
-- **Terminal Interface**: A futuristic "Driver Terminal" for managing ride flow.
-- **Online/Offline Toggle**: Flexibility to go online and receive requests at any time.
-- **Smart Navigation**: Integrated OSRM routing for both pickup and destination.
-- **Earnings Tracker**: Monitor performance and ride history.
+Drivers go online to receive requests from passengers within 2 km. If no driver is that close, the request goes to every online driver. A driver can accept or decline, then follows an OSRM route to the pickup and on to the destination, marking the ride as arrived, started and completed along the way.
 
-### 🛡️ Admin Control
-- **User Management**: Monitor and manage passenger/driver accounts.
-- **Ride Audits**: View full history of campus ride activities.
-- **System Health**: Overview of real-time active rides and driver availability.
+Admins see live driver positions and recent rides on a map, register and suspend drivers, and view a chart of rides per day.
 
-## ⚙️ Installation & Setup
+## Setup
 
-### Prerequisites
-- Node.js (v18+)
-- MongoDB (Local or Atlas)
-- Firebase Project (for Auth and Admin SDK)
+You need Node.js 18 or newer, MongoDB (local or Atlas), and a Firebase project. [docs/firebase-setup.md](docs/firebase-setup.md) covers the Firebase part.
 
-### Step 1: Clone the Repository
-```bash
-git clone https://github.com/udbhav07/Campus-E-Rikshaw-SE-LAB.git
-cd Campus-E-Rikshaw-SE-LAB
-```
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/udbhav07/Campus-E-Rikshaw-SE-LAB.git
+   cd Campus-E-Rikshaw-SE-LAB
+   ```
+2. Create the env file at the repo root and fill in the values. Every app reads this one file.
+   ```bash
+   cp .env.example .env
+   ```
+3. Start the backend (port 5000):
+   ```bash
+   cd backend
+   npm install
+   npm run dev
+   ```
+4. Start each web app (`passenger-app`, `driver-web-app`, `admin-dashboard`) in its own terminal:
+   ```bash
+   cd <app-folder>
+   npm install
+   npm run dev
+   ```
 
-### Step 2: Backend Setup
-```bash
-cd backend
-npm install
-# Create .env with MONGODB_URI, FIREBASE_CONFIG, etc.
-npm run dev
-```
+## Design
 
-### Step 3: Frontend Setup (Passenger/Driver Web/Admin)
-Repeat for each directory (`passenger-app`, `driver-web-app`, `admin-dashboard`):
-```bash
-cd <directory-name>
-npm install
-npm run dev
-```
-
-### Step 4: Driver Mobile App
-```bash
-cd driver-app
-npm install
-npx expo start
-```
-
-## 🎨 UI/UX Design
-
-The project prioritizes "Rich Aesthetics" as mandated by our modern design philosophy:
-- **Dark Mode First**: Cinematic layouts with deep gradients and neon accents.
-- **Glassmorphism**: Translucent panels with high-quality backdrop blurs.
-- **Responsive Layouts**: Seamless transitions between desktop and mobile views.
-- **Micro-interactions**: Subtle animations and pulsing indicators for real-time states.
-
----
-*Developed as part of the SE Lab Project.*
+All three web apps use a dark theme with translucent panels. Live states, such as the connection indicator and a ride being searched for, use a pulsing dot. The layouts work in both phone and desktop browsers.

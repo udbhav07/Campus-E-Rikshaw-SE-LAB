@@ -13,6 +13,8 @@ async function verifyFirebaseToken(token) {
 }
 
 async function createPassenger({ uid, email, name }) {
+  if (!email) throw httpError(403, 'Your account needs an email address');
+
   try {
     return await User.create({
       firebaseUid: uid,

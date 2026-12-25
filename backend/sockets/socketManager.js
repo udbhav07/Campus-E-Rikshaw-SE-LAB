@@ -1,95 +1,137 @@
-const { calculateDistance } = require('../utils/geoUtils');
 const User = require('../models/User');
+const { userFromToken } = require('../middleware/authMiddleware');
+const { calculateDistance, isValidPosition } = require('../utils/geoUtils');
 
-// Centralize RAM state for driver tracking
-const activeDrivers = {}; // socketId -> { driverId, lat, lng }
+const MAX_PICKUP_DISTANCE_KM = 2;
+
+// Drivers who are online right now: socketId -> { driverId, lat, lng }. lat and lng are null until the first location.
+// shortcut: kept in memory, so it only works with one server process; move it to Redis to run several.
+const activeDrivers = {};
+
+// Each user has a private room, so we can reach all of their open tabs at once.
+const userRoom = (userId) => `user:${userId}`;
 
 /**
- * Initializes socket event listeners and handles real-time communication.
- * 
- * @param {Server} io - The Socket.io server instance.
+ * Socket middleware: only lets logged-in, active users connect, and remembers who they are.
  */
-function setupSocketManager(io) {
-    io.on('connection', (socket) => {
-        console.log(`New client connected: ${socket.id}`);
-        
-        // Handle driver coming online
-        socket.on('DRIVER_ONLINE', async (data) => {
-            socket.join('drivers');
-            try {
-                const driver = await User.findOne({ firebaseUid: data.driverId });
-                
-                // Prevent suspended drivers from connecting
-                if (driver && !driver.isActive) {
-                    console.log(`Suspended driver ${data.driverId} attempted to go online.`);
-                    socket.emit('SUSPENDED_ERROR', { message: 'Your account is currently suspended by an Administrator.' });
-                    return; 
-                }
-                
-                console.log(`Driver online: ${data.driverId}`);
-                activeDrivers[socket.id] = { driverId: data.driverId, lat: null, lng: null };
-            } catch (err) { 
-                console.error('Error handling DRIVER_ONLINE:', err); 
-            }
-        });
+async function authenticateSocket(socket, next) {
+    try {
+        socket.data.user = await userFromToken(socket.handshake.auth.token);
+        next();
+    } catch (err) {
+        console.warn(`Socket rejected: ${err.message}`);
+        next(new Error('unauthorized'));
+    }
+}
 
-        // Handle regular driver location updates
-        socket.on('DRIVER_LOCATION_UPDATE', (data) => {
-            // Update in-memory state for nearby driver calculation
-            if (activeDrivers[socket.id]) {
-                activeDrivers[socket.id].lat = data.location[0];
-                activeDrivers[socket.id].lng = data.location[1];
-            }
-            
-            // Broadcast for admin dashboard global tracking
-            io.emit('DRIVER_LOCATION_UPDATE', data);
-        });
+function goOffline(socket) {
+    socket.leave('drivers');
+    delete activeDrivers[socket.id];
+}
 
-        // Handle incoming ride requests
-        socket.on('REQUEST_RIDE', async (data) => {
-            console.log('New ride requested:', data);
-            const pickupLat = data.pickup.lat;
-            const pickupLng = data.pickup.lng;
+function handleDriverLocation(io, socket, data) {
+    const driver = activeDrivers[socket.id];
+    if (!driver || !Array.isArray(data?.location)) return;
 
-            // Find drivers within 2km radius
-            const nearbyDriverSockets = Object.keys(activeDrivers).filter(sid => {
-                const driverData = activeDrivers[sid];
-                if (!driverData.lat || !driverData.lng) return false;
-                
-                const distance = calculateDistance(pickupLat, pickupLng, driverData.lat, driverData.lng);
-                return distance <= 2.0; // Max 2 Kilometers
-            });
+    const [lat, lng] = data.location;
+    if (!isValidPosition(lat, lng)) return;
 
-            console.log(`Sending ride request to ${nearbyDriverSockets.length} nearby drivers out of ${Object.keys(activeDrivers).length} total active drivers.`);
-            
-            // Target nearby drivers. If none, broadcast to all for demo purposes.
-            if (nearbyDriverSockets.length > 0) {
-                nearbyDriverSockets.forEach(sid => io.to(sid).emit('NEW_RIDE_REQUEST', data));
-            } else {
-                io.emit('NEW_RIDE_REQUEST', data);
-            }
-        });
-
-        // Global broadcast for ride status updates
-        socket.on('RIDE_STATUS_UPDATED', (rideInfo) => {
-            io.emit('RIDE_STATUS_UPDATED', rideInfo);
-        });
-
-        // Cleanup on disconnect
-        socket.on('disconnect', () => {
-            console.log(`Client disconnected: ${socket.id}`);
-            delete activeDrivers[socket.id];
-        });
+    driver.lat = lat;
+    driver.lng = lng;
+    io.to('admins').to('passengers').emit('DRIVER_LOCATION_UPDATE', {
+        driverId: driver.driverId,
+        location: [lat, lng]
     });
 }
 
-// Filled in together with socket authentication
-function dispatchRide() {}
-function emitRideUpdate() {}
+function registerDriverEvents(io, socket) {
+    socket.on('DRIVER_ONLINE', () => {
+        socket.join('drivers');
+        activeDrivers[socket.id] = { driverId: socket.data.user.firebaseUid, lat: null, lng: null };
+    });
+    socket.on('DRIVER_OFFLINE', () => goOffline(socket));
+    socket.on('DRIVER_LOCATION_UPDATE', (data) => handleDriverLocation(io, socket, data));
+    socket.on('disconnect', () => goOffline(socket));
+}
+
+// Someone may be suspended while they are connecting, before disconnectUser() can find their socket.
+async function disconnectIfSuspended(socket) {
+    try {
+        const isActive = await User.exists({ _id: socket.data.user._id, isActive: true });
+        if (!isActive) socket.disconnect(true);
+    } catch (err) {
+        console.error('Could not re-check a connecting user:', err);
+    }
+}
+
+/**
+ * Sets up login, rooms and events for every socket connection.
+ */
+function setupSocketManager(io) {
+    io.use(authenticateSocket);
+
+    io.on('connection', (socket) => {
+        const { user } = socket.data;
+
+        socket.join(userRoom(user._id));
+        if (user.role === 'ADMIN') socket.join('admins');
+        if (user.role === 'PASSENGER') socket.join('passengers');
+        if (user.role === 'DRIVER') registerDriverEvents(io, socket);
+
+        disconnectIfSuspended(socket);
+    });
+}
+
+function isNearby(driver, pickup) {
+    if (driver.lat === null) return false; // no location received yet
+    return calculateDistance(pickup.lat, pickup.lng, driver.lat, driver.lng) <= MAX_PICKUP_DISTANCE_KM;
+}
+
+// GeoJSON stores [lng, lat]; the clients expect { lat, lng }.
+function toLatLng({ coordinates: [lng, lat] }) {
+    return { lat, lng };
+}
+
+/**
+ * Sends a new ride to the drivers near the pickup, or to every online driver if none are near.
+ */
+function dispatchRide(io, ride) {
+    const pickup = toLatLng(ride.pickupLocation);
+    const nearbySocketIds = Object.keys(activeDrivers)
+        .filter((socketId) => isNearby(activeDrivers[socketId], pickup));
+    const receivers = nearbySocketIds.length > 0 ? nearbySocketIds : 'drivers';
+
+    io.to(receivers).emit('NEW_RIDE_REQUEST', {
+        rideId: ride._id,
+        pickup,
+        dropoff: toLatLng(ride.dropLocation),
+        fare: ride.fare
+    });
+}
+
+/**
+ * Tells the passenger and driver of a ride that its status changed.
+ */
+function emitRideUpdate(io, ride, driverInfo, previousStatus) {
+    const rooms = [userRoom(ride.passengerId)];
+    if (ride.driverId) rooms.push(userRoom(ride.driverId));
+    // The request was taken or cancelled, so every driver still looking at it must close it.
+    if (previousStatus === 'REQUESTED') rooms.push('drivers');
+
+    io.to(rooms).emit('RIDE_STATUS_UPDATED', { ride, driverInfo });
+}
+
+/**
+ * Closes all open connections of a user, for example after they are suspended.
+ */
+function disconnectUser(io, userId) {
+    io.in(userRoom(userId)).disconnectSockets(true);
+}
 
 module.exports = {
+    setupSocketManager,
     dispatchRide,
     emitRideUpdate,
-    setupSocketManager,
-    activeDrivers // Exporting for debugging or extended use if necessary
+    disconnectUser,
+    activeDrivers // exported for the tests
 };

@@ -82,6 +82,22 @@ test('second active request → 409', async () => {
   assert.strictEqual(res.status, 409);
 });
 
+test('concurrent requests from one passenger create one ride', async () => {
+  const responses = await Promise.all([requestRide('p1'), requestRide('p1'), requestRide('p1')]);
+
+  assert.deepStrictEqual(responses.map((res) => res.status).sort(), [201, 409, 409]);
+});
+
+test('driver cannot accept a second ride while on one → 409', async () => {
+  await makeRide({ passenger: 'p1', statuses: ['ACCEPTED'] });
+  const secondRideId = await makeRide({ passenger: 'p2' });
+
+  const res = await setStatus('d1', secondRideId, 'ACCEPTED');
+
+  assert.strictEqual(res.status, 409);
+  assert.strictEqual(res.body.message, 'You already have an active ride');
+});
+
 test('concurrent accepts: exactly one wins', async () => {
   const rideId = await makeRide();
 

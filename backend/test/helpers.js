@@ -13,6 +13,7 @@ async function startServer() {
   await mongoose.connect(mongo.getUri());
   // Wait for the unique indexes, otherwise duplicate-key tests can pass or fail by luck.
   await User.init();
+  await Ride.init();
   await new Promise((resolve) => server.listen(0, resolve));
 
   return {

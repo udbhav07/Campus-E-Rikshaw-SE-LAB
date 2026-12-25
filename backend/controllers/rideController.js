@@ -1,10 +1,11 @@
 const Ride = require('../models/Ride');
+const { ACTIVE_STATUSES } = Ride;
 const User = require('../models/User');
 const { dispatchRide, emitRideUpdate } = require('../sockets/socketManager');
 const { calculateDistance, calculateFare, isValidPosition } = require('../utils/geoUtils');
 const { httpError } = require('../utils/httpError');
+const { MONGO_DUPLICATE_KEY } = require('../utils/mongoErrors');
 
-const ACTIVE_STATUSES = ['REQUESTED', 'ACCEPTED', 'ARRIVED', 'ONGOING'];
 const MAX_RIDES_RETURNED = 50;
 
 // For each new status, the statuses a ride may move from.
@@ -15,6 +16,10 @@ const ALLOWED_FROM = {
     COMPLETED: ['ONGOING'],
     CANCELLED: ['REQUESTED', 'ACCEPTED', 'ARRIVED'],
 };
+
+// The unique indexes in models/Ride.js reject a second active ride with a duplicate key error.
+const explainDuplicateRide = (err) =>
+    (err.code === MONGO_DUPLICATE_KEY ? httpError(409, 'You already have an active ride') : err);
 
 // Checks for { type: 'Point', coordinates: [lng, lat] }. GeoJSON puts longitude first.
 const isPoint = (point) => {
@@ -45,10 +50,6 @@ const requestRide = async (req, res, next) => {
             throw httpError(400, 'Valid pickup and drop locations are required');
         }
 
-        // shortcut: two requests at the very same moment can both pass this check; add a unique index if that happens.
-        const activeRide = await Ride.exists({ passengerId: req.user._id, status: { $in: ACTIVE_STATUSES } });
-        if (activeRide) throw httpError(409, 'You already have an active ride');
-
         const pickup = toPoint(pickupLocation);
         const drop = toPoint(dropLocation);
         const ride = await Ride.create({
@@ -61,7 +62,7 @@ const requestRide = async (req, res, next) => {
         dispatchRide(req.app.get('io'), ride);
         res.status(201).json(ride);
     } catch (err) {
-        next(err);
+        next(explainDuplicateRide(err));
     }
 };
 
@@ -118,13 +119,14 @@ const updateRideStatus = async (req, res, next) => {
         );
         if (!previousRide) throw httpError(409, 'Ride not available for this action');
 
+        // Read the ride last, right before sending it, so the update we send is not out of date.
+        const driverInfo = await getDriverInfo(changes.driverId || previousRide.driverId);
         const ride = await Ride.findById(previousRide._id);
-        const driverInfo = await getDriverInfo(ride.driverId);
 
         emitRideUpdate(req.app.get('io'), ride, driverInfo, previousRide.status);
         res.json({ ride, driverInfo });
     } catch (err) {
-        next(err);
+        next(explainDuplicateRide(err));
     }
 };
 

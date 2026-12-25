@@ -37,7 +37,7 @@ const seedDatabase = async () => {
         console.log('Seeding fake Rides...');
         
         let ridesData = [];
-        const statuses = ['COMPLETED', 'COMPLETED', 'COMPLETED', 'ONGOING', 'CANCELLED'];
+        const statuses = ['COMPLETED', 'COMPLETED', 'COMPLETED', 'CANCELLED'];
 
         for (let i = 0; i < 20; i++) {
             const randomDriver = drivers[Math.floor(Math.random() * drivers.length)];

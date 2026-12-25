@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const Ride = require('../models/Ride');
 const admin = require('../firebaseAdmin');
+const { disconnectUser, emitRideUpdate } = require('../sockets/socketManager');
 const { httpError } = require('../utils/httpError');
 const { MONGO_DUPLICATE_KEY } = require('../utils/mongoErrors');
 
@@ -19,6 +20,18 @@ const getAllDrivers = async (req, res, next) => {
 };
 
 /**
+ * Cancels the ride a driver is on. Without this, suspending the driver would leave the passenger stuck in it.
+ */
+const cancelActiveRide = async (io, driver) => {
+    const ride = await Ride.findOneAndUpdate(
+        { driverId: driver._id, status: { $in: Ride.ACTIVE_STATUSES } },
+        { status: 'CANCELLED' },
+        { new: true }
+    );
+    if (ride) emitRideUpdate(io, ride, null);
+};
+
+/**
  * Suspends an active driver, or reactivates a suspended one.
  */
 const toggleDriverSuspension = async (req, res, next) => {
@@ -28,6 +41,12 @@ const toggleDriverSuspension = async (req, res, next) => {
 
         driver.isActive = !driver.isActive;
         await driver.save();
+        if (!driver.isActive) {
+            const io = req.app.get('io');
+            await cancelActiveRide(io, driver);
+            disconnectUser(io, driver._id);
+        }
+
         res.json(driver);
     } catch (err) {
         next(err);

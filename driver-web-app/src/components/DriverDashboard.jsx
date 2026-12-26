@@ -6,7 +6,7 @@ import ActiveRidePanel from './ActiveRidePanel';
 import { useSocket } from '../context/useSocket';
 import { api } from '../api';
 
-const MIN_MOVE_METERS = 20; // smaller moves are mostly GPS noise
+const MIN_MOVE_METERS = 5; // skip the smallest GPS noise
 const REQUEST_VISIBLE_MS = 25 * 1000;
 const ONLINE_KEY = 'isOnline'; // kept in sessionStorage so a page reload doesn't take the driver offline
 

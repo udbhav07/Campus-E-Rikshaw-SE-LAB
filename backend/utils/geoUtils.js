@@ -4,6 +4,7 @@
 
 const BASE_FARE = 10; // rupees
 const PER_KM = 8; // rupees
+const NEARBY_DISTANCE_KM = 2;
 
 /**
  * Calculates the distance between two geographical coordinates (latitude and longitude) using the Haversine formula.
@@ -40,10 +41,18 @@ function isValidPosition(lat, lng) {
     return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
 }
 
+/**
+ * Tells whether two { lat, lng } positions are close enough to match a driver with a passenger.
+ */
+function isNearby(first, second) {
+    return calculateDistance(first.lat, first.lng, second.lat, second.lng) <= NEARBY_DISTANCE_KM;
+}
+
 module.exports = {
     BASE_FARE,
     PER_KM,
     calculateDistance,
     calculateFare,
-    isValidPosition
+    isValidPosition,
+    isNearby
 };

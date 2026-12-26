@@ -41,7 +41,7 @@ function MapFocus({ position }) {
 export default function AppMap({
     userLocation, focus, pickup, setPickup, dropoff, setDropoff, selectingMode, activeRide, assignedDriver,
 }) {
-    const { socket } = useSocket();
+    const { socket, isConnected } = useSocket();
     const [drivers, setDrivers] = useState({});
 
     // Listen to real-time driver locations
@@ -69,6 +69,13 @@ export default function AppMap({
             socket.off('DRIVER_OFFLINE', handleOffline);
         };
     }, [socket]);
+
+    // The server only sends drivers near this place. It forgets the place when the connection drops,
+    // so this runs again after every reconnect.
+    const watchedPosition = pickup ?? userLocation ?? CAMPUS_CENTER;
+    useEffect(() => {
+        if (isConnected) socket.emit('WATCH_DRIVERS', { location: [watchedPosition.lat, watchedPosition.lng] });
+    }, [socket, isConnected, watchedPosition]);
 
     const [route, setRoute] = useState([]);
 

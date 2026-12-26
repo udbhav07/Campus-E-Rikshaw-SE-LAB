@@ -1,15 +1,18 @@
 const Ride = require('../models/Ride');
 const User = require('../models/User');
 const { userFromToken } = require('../middleware/authMiddleware');
-const { calculateDistance, isValidPosition } = require('../utils/geoUtils');
+const { isNearby, isValidPosition } = require('../utils/geoUtils');
+const {
+    registerPassengerEvents, showDriverToPassengers, hideDriverFromPassengers, setRideDriver
+} = require('./driverVisibility');
 
-const MAX_PICKUP_DISTANCE_KM = 2;
 const REQUEST_LIFETIME_MS = 3 * 60 * 1000; // the passenger app gives up after the same time
 const MAX_WAITING_RIDES = 20;
 
 // Drivers who are online right now: socketId -> { driverId, lat, lng }. lat and lng are null until the first location.
 // shortcut: kept in memory, so it only works with one server process; move it to Redis to run several.
 const activeDrivers = {};
+const getOnlineDrivers = () => Object.values(activeDrivers);
 
 // Each user has a private room, so we can reach all of their open tabs at once.
 const userRoom = (userId) => `user:${userId}`;
@@ -34,22 +37,18 @@ function goOffline(io, socket) {
     socket.leave('drivers');
     delete activeDrivers[socket.id];
 
-    const isOnlineInAnotherTab = Object.values(activeDrivers).some((other) => other.driverId === driver.driverId);
+    const isOnlineInAnotherTab = getOnlineDrivers().some((other) => other.driverId === driver.driverId);
     if (!isOnlineInAnotherTab) {
-        io.to('admins').to('passengers').emit('DRIVER_OFFLINE', { driverId: driver.driverId });
+        io.to('admins').emit('DRIVER_OFFLINE', { driverId: driver.driverId });
+        hideDriverFromPassengers(io, driver.driverId);
     }
 }
 
-// Fills the map of someone who just connected, instead of waiting for each driver to move.
+// Fills the map of an admin who just connected, instead of waiting for each driver to move.
 function sendOnlineDrivers(socket) {
-    for (const { driverId, lat, lng } of Object.values(activeDrivers)) {
+    for (const { driverId, lat, lng } of getOnlineDrivers()) {
         if (lat !== null) socket.emit('DRIVER_LOCATION_UPDATE', { driverId, location: [lat, lng] });
     }
-}
-
-function isNearby(driver, pickup) {
-    if (driver.lat === null) return false; // no location received yet
-    return calculateDistance(pickup.lat, pickup.lng, driver.lat, driver.lng) <= MAX_PICKUP_DISTANCE_KM;
 }
 
 // GeoJSON stores [lng, lat]; the clients expect { lat, lng }.
@@ -59,7 +58,10 @@ function toLatLng({ coordinates: [lng, lat] }) {
 
 function findNearbySocketIds(ride) {
     const pickup = toLatLng(ride.pickupLocation);
-    return Object.keys(activeDrivers).filter((socketId) => isNearby(activeDrivers[socketId], pickup));
+    return Object.keys(activeDrivers).filter((socketId) => {
+        const driver = activeDrivers[socketId];
+        return driver.lat !== null && isNearby(driver, pickup); // lat is null until the first location
+    });
 }
 
 function toRideRequest(ride) {
@@ -109,10 +111,8 @@ function handleDriverLocation(io, socket, data) {
     const isFirstLocation = driver.lat === null;
     driver.lat = lat;
     driver.lng = lng;
-    io.to('admins').to('passengers').emit('DRIVER_LOCATION_UPDATE', {
-        driverId: driver.driverId,
-        location: [lat, lng]
-    });
+    io.to('admins').emit('DRIVER_LOCATION_UPDATE', { driverId: driver.driverId, location: [lat, lng] });
+    showDriverToPassengers(io, driver);
 
     // Wait for the first location, because it decides which rides are near.
     if (isFirstLocation) sendWaitingRides(socket);
@@ -148,11 +148,13 @@ function setupSocketManager(io) {
         const { user } = socket.data;
 
         socket.join(userRoom(user._id));
-        if (user.role === 'ADMIN') socket.join('admins');
-        if (user.role === 'PASSENGER') socket.join('passengers');
-        if (user.role === 'DRIVER') {
-            registerDriverEvents(io, socket);
-        } else {
+        if (user.role === 'DRIVER') registerDriverEvents(io, socket);
+        if (user.role === 'PASSENGER') {
+            registerPassengerEvents(socket, getOnlineDrivers);
+            socket.join('passengers');
+        }
+        if (user.role === 'ADMIN') {
+            socket.join('admins');
             sendOnlineDrivers(socket);
         }
 
@@ -170,6 +172,10 @@ function emitRideUpdate(io, ride, driverInfo, previousStatus) {
     if (previousStatus === 'REQUESTED') rooms.push('drivers');
 
     io.to(rooms).emit('RIDE_STATUS_UPDATED', { ride, driverInfo });
+
+    const isRideActive = Ride.ACTIVE_STATUSES.includes(ride.status);
+    const rideDriverId = isRideActive && driverInfo ? driverInfo.firebaseUid : null;
+    setRideDriver(io, userRoom(ride.passengerId), rideDriverId, getOnlineDrivers());
 }
 
 /**

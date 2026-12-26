@@ -68,6 +68,12 @@ async function connectDriverAt(uid, location) {
   return socket;
 }
 
+async function connectPassengerAt(uid, location) {
+  const socket = await connectAs(uid);
+  socket.emit('WATCH_DRIVERS', { location });
+  return socket;
+}
+
 /** Collects every payload the socket receives for this event. */
 function record(socket, event) {
   const received = [];
@@ -188,9 +194,9 @@ test('client cannot forge updates or ride requests', async () => {
   assert.deepStrictEqual(requests, []);
 });
 
-test('location goes to admins and passengers, not to other drivers', async () => {
+test('location goes to admins and nearby passengers, not to other drivers', async () => {
   const admin = await connectAs('admin');
-  const passenger = await connectAs('p1');
+  const passenger = await connectPassengerAt('p1', AT_PICKUP);
   const otherDriver = await connectDriverAt('d2', AT_PICKUP);
   const forAdmin = record(admin, 'DRIVER_LOCATION_UPDATE');
   const forPassenger = record(passenger, 'DRIVER_LOCATION_UPDATE');
@@ -260,7 +266,7 @@ test('suspending a driver disconnects them immediately', async () => {
 
 test('admins and passengers are told when a driver goes offline or disconnects', async () => {
   const admin = await connectAs('admin');
-  const passenger = await connectAs('p1');
+  const passenger = await connectPassengerAt('p1', AT_PICKUP);
   const forAdmin = record(admin, 'DRIVER_OFFLINE');
   const forPassenger = record(passenger, 'DRIVER_OFFLINE');
   const first = await connectDriverAt('d1', AT_PICKUP);
@@ -275,7 +281,7 @@ test('admins and passengers are told when a driver goes offline or disconnects',
 });
 
 test('a driver with a second tab still online stays on the map', async () => {
-  const passenger = await connectAs('p1');
+  const passenger = await connectPassengerAt('p1', AT_PICKUP);
   const offline = record(passenger, 'DRIVER_OFFLINE');
   const firstTab = await connectDriverAt('d1', AT_PICKUP);
   await connectDriverAt('d1', AT_PICKUP);
@@ -286,14 +292,100 @@ test('a driver with a second tab still online stays on the map', async () => {
   assert.deepStrictEqual(offline, []);
 });
 
-test('someone who connects later gets the drivers who are already online', async () => {
+test('an admin who connects later gets all online drivers', async () => {
   await connectDriverAt('d1', AT_PICKUP);
-  const passenger = openSocket({ token: 'p1' });
+  await connectDriverAt('d2', FAR_AWAY);
+  const admin = openSocket({ token: 'admin' });
+  const locations = record(admin, 'DRIVER_LOCATION_UPDATE');
+
+  await waitUntil(() => locations.length === 2);
+
+  assert.deepStrictEqual(locations.map((update) => update.driverId).sort(), ['d1', 'd2']);
+});
+
+test('a passenger gets only the drivers near the watched place', async () => {
+  await connectDriverAt('d1', AT_PICKUP);
+  const farAway = await connectDriverAt('d2', FAR_AWAY);
+  const passenger = await connectAs('p1');
   const locations = record(passenger, 'DRIVER_LOCATION_UPDATE');
 
-  await waitUntil(() => locations.length === 1);
+  passenger.emit('WATCH_DRIVERS', { location: AT_PICKUP });
+  farAway.emit('DRIVER_LOCATION_UPDATE', { location: FAR_AWAY });
+  await wait(SILENCE_MS);
 
   assert.deepStrictEqual(locations, [{ driverId: 'd1', location: AT_PICKUP }]);
+});
+
+test('a passenger gets no drivers before sending a valid place', async () => {
+  await connectDriverAt('d1', AT_PICKUP);
+  const passenger = await connectAs('p1');
+  const locations = record(passenger, 'DRIVER_LOCATION_UPDATE');
+
+  for (const payload of [undefined, null, {}, { location: 'x' }, { location: [999, 0] }]) {
+    passenger.emit('WATCH_DRIVERS', payload);
+  }
+  await wait(SILENCE_MS);
+
+  assert.deepStrictEqual(locations, []);
+});
+
+test('a driver who leaves the area is removed from the map once', async () => {
+  const passenger = await connectPassengerAt('p1', AT_PICKUP);
+  const hidden = record(passenger, 'DRIVER_OFFLINE');
+  const locations = record(passenger, 'DRIVER_LOCATION_UPDATE');
+  const driver = await connectDriverAt('d1', AT_PICKUP);
+
+  driver.emit('DRIVER_LOCATION_UPDATE', { location: FAR_AWAY });
+  driver.emit('DRIVER_LOCATION_UPDATE', { location: FAR_AWAY });
+  await wait(SILENCE_MS);
+
+  assert.deepStrictEqual(hidden, [{ driverId: 'd1' }]);
+  assert.strictEqual(locations.some((update) => update.location[0] === FAR_AWAY[0]), false);
+});
+
+test('watching another place swaps the visible drivers', async () => {
+  await connectDriverAt('d1', AT_PICKUP);
+  await connectDriverAt('d2', FAR_AWAY);
+  const passenger = await connectPassengerAt('p1', AT_PICKUP);
+  const hidden = record(passenger, 'DRIVER_OFFLINE');
+  const locations = record(passenger, 'DRIVER_LOCATION_UPDATE');
+  await waitUntil(() => locations.length === 1);
+
+  passenger.emit('WATCH_DRIVERS', { location: FAR_AWAY });
+  await waitUntil(() => locations.length === 2);
+
+  assert.deepStrictEqual(hidden, [{ driverId: 'd1' }]);
+  assert.strictEqual(locations[1].driverId, 'd2');
+});
+
+test('a passenger sees their own driver at any distance, until the ride ends', async () => {
+  await connectDriverAt('d1', FAR_AWAY);
+  const passenger = await connectPassengerAt('p1', AT_PICKUP);
+  const otherPassenger = await connectPassengerAt('p2', AT_PICKUP);
+  const locations = record(passenger, 'DRIVER_LOCATION_UPDATE');
+  const hidden = record(passenger, 'DRIVER_OFFLINE');
+  const forOther = record(otherPassenger, 'DRIVER_LOCATION_UPDATE');
+  const ride = await requestRide('p1');
+
+  await setStatus('d1', ride._id, 'ACCEPTED');
+  await waitUntil(() => locations.length === 1);
+  await setStatus('p1', ride._id, 'CANCELLED');
+  await waitUntil(() => hidden.length === 1);
+
+  assert.deepStrictEqual(locations, [{ driverId: 'd1', location: FAR_AWAY }]);
+  assert.deepStrictEqual(forOther, []);
+});
+
+test('a passenger who reloads during a ride still sees their far driver', async () => {
+  await connectDriverAt('d1', FAR_AWAY);
+  const ride = await requestRide('p1');
+  await setStatus('d1', ride._id, 'ACCEPTED');
+
+  const passenger = openSocket({ token: 'p1' });
+  const locations = record(passenger, 'DRIVER_LOCATION_UPDATE');
+  await waitUntil(() => locations.length === 1);
+
+  assert.deepStrictEqual(locations, [{ driverId: 'd1', location: FAR_AWAY }]);
 });
 
 test('a driver who comes online later gets the waiting request', async () => {

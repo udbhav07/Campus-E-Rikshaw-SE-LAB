@@ -237,6 +237,7 @@ button, input {
 
 .dot-pickup { background: var(--primary); }
 .dot-dropoff { background: var(--danger); }
+.dot-user { background: #1a5fb4; }
 
 /* The same dots as map markers: an outline keeps them visible on the map */
 .leaflet-marker-icon.dot {
@@ -302,6 +303,56 @@ button, input {
   border: none;
   outline: none;
   background: none;
+}
+
+/* The suggestions float over the form, so the buttons below don't move when the list opens or closes */
+.place-field {
+  position: relative;
+}
+
+.place-list, .place-message {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  max-height: 50vh;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--background);
+  list-style: none;
+}
+
+.place-list li {
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.place-list li:hover, .place-list li[aria-selected='true'] {
+  background: var(--background-grey);
+}
+
+.place-area {
+  font-size: 13px;
+}
+
+.place-message {
+  padding: 8px 10px;
+  font-size: 14px;
+}
+
+/* The ride box sits at the top, so the suggestions have room to open below the search boxes */
+.ride-card-top {
+  top: 16px;
+  bottom: auto;
+}
+
+@media (max-width: 600px) {
+  .ride-card-top {
+    top: 0;
+    border-width: 0 0 1px;
+  }
 }
 
 /* Rating */

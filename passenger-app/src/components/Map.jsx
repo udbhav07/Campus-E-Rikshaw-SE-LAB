@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, useMapEvents, Polyline } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents, Polyline } from 'react-leaflet';
 import L from 'leaflet';
 import { useSocket } from '../context/useSocket';
-
-const CAMPUS_CENTER = [23.8149, 86.4426]; // [lat, lng] of IIT (ISM) Dhanbad
-const CAMPUS_ZOOM = 16; // the whole campus fits on screen
+import { CAMPUS_CENTER, CAMPUS_ZOOM } from '../campus';
 
 const pickupIcon = L.divIcon({ className: 'dot dot-pickup', iconSize: [18, 18] });
 const dropoffIcon = L.divIcon({ className: 'dot dot-dropoff', iconSize: [18, 18] });
+const userIcon = L.divIcon({ className: 'dot dot-user', iconSize: [18, 18] });
 const driverIcon = L.icon({ iconUrl: '/favicon.svg', iconSize: [30, 30] });
 
 // Component to handle map clicks for pickup/dropoff
@@ -30,7 +29,18 @@ function LocationMarker({ pickup, setPickup, dropoff, setDropoff, selectingMode 
     );
 }
 
-export default function AppMap({ pickup, setPickup, dropoff, setDropoff, selectingMode, activeRide, assignedDriver }) {
+// Moves the map whenever the position changes.
+function MapFocus({ position }) {
+    const map = useMap();
+    useEffect(() => {
+        if (position) map.setView(position);
+    }, [map, position]);
+    return null;
+}
+
+export default function AppMap({
+    userLocation, focus, pickup, setPickup, dropoff, setDropoff, selectingMode, activeRide, assignedDriver,
+}) {
     const { socket } = useSocket();
     const [drivers, setDrivers] = useState({});
 
@@ -86,6 +96,8 @@ export default function AppMap({ pickup, setPickup, dropoff, setDropoff, selecti
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>'
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
+            <MapFocus position={focus} />
+            {userLocation && <Marker position={userLocation} icon={userIcon}><Popup>You are here</Popup></Marker>}
             <LocationMarker 
                pickup={pickup} setPickup={setPickup} 
                dropoff={dropoff} setDropoff={setDropoff} 

@@ -6,8 +6,11 @@ import DriverCard from './DriverCard';
 import RatingCard from './RatingCard';
 import { useSocket } from '../context/useSocket';
 import { api } from '../api';
+import { CAMPUS_CENTER } from '../campus';
 
 const NO_DRIVER_TIMEOUT_MS = 3 * 60 * 1000;
+const LOCATION_TIMEOUT_MS = 10 * 1000;
+const MY_LOCATION_LABEL = 'My current location';
 const DRIVER_ASSIGNED_STATUSES = ['ACCEPTED', 'ARRIVED', 'ONGOING'];
 
 // GeoJSON stores [lng, lat]; the map needs { lat, lng }.
@@ -36,8 +39,59 @@ export default function RideBooking() {
   const [assignedDriver, setAssignedDriver] = useState(null);
   const rideCancelledHere = useRef(null); // id of the ride this tab cancelled, so we don't announce it to ourselves
 
+  const [userLocation, setUserLocation] = useState(null);
+  const [locationMessage, setLocationMessage] = useState('');
+  const [mapFocus, setMapFocus] = useState(null); // where the map should move to
+  const canFillPickup = useRef(true); // false once the passenger chose a pickup or has a ride
+
+  // Finds the passenger, moves the map there and uses the position as the pickup.
+  const locateUser = useCallback(() => {
+    setLocationMessage('Finding your location...');
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const position = { lat: coords.latitude, lng: coords.longitude };
+        setUserLocation(position);
+        setLocationMessage('');
+        if (!canFillPickup.current) return;
+
+        setMapFocus(position);
+        setPickup(position);
+        setPickupText(MY_LOCATION_LABEL);
+        setSelectingMode('dropoff');
+      },
+      (err) => {
+        console.warn('Could not get the location:', err.message);
+        setLocationMessage('We could not get your location. Allow it in your browser, or search above.');
+      },
+      { enableHighAccuracy: true, timeout: LOCATION_TIMEOUT_MS }
+    );
+  }, []);
+
+  // This screen opens right after login.
+  useEffect(() => {
+    locateUser();
+  }, [locateUser]);
+
+  const fillPickupWithMyLocation = () => {
+    canFillPickup.current = true;
+    locateUser();
+  };
+
+  // Typed text is not a place yet, so forget the old one until the passenger picks a suggestion.
+  const changePickupText = (text) => {
+    canFillPickup.current = false;
+    setPickup(null);
+    setPickupText(text);
+  };
+
+  const changeDropoffText = (text) => {
+    setDropoff(null);
+    setDropoffText(text);
+  };
+
   const choosePickup = (position, label) => {
     if (activeRide) return; // the route can't change during a ride
+    canFillPickup.current = false;
     setPickup(position);
     setPickupText(label);
   };
@@ -46,6 +100,16 @@ export default function RideBooking() {
     if (activeRide) return;
     setDropoff(position);
     setDropoffText(label);
+  };
+
+  const choosePickupFromSearch = (position, label) => {
+    choosePickup(position, label);
+    setMapFocus(position);
+  };
+
+  const chooseDropoffFromSearch = (position, label) => {
+    chooseDropoff(position, label);
+    setMapFocus(position);
   };
 
   const resetBooking = () => {
@@ -67,6 +131,7 @@ export default function RideBooking() {
   // Asks the server what happened to our ride and shows it.
   const restoreRide = useCallback(async () => {
     const showRide = (ride) => {
+      canFillPickup.current = false;
       setActiveRide(ride);
       setAssignedDriver(toDriverInfo(ride.driverId));
       setPickup(toLatLng(ride.pickupLocation));
@@ -192,6 +257,7 @@ export default function RideBooking() {
   return (
     <>
       <AppMap
+        userLocation={userLocation} focus={mapFocus}
         pickup={pickup} setPickup={(position) => choosePickup(position, 'Pickup selected on map')}
         dropoff={dropoff} setDropoff={(position) => chooseDropoff(position, 'Destination selected on map')}
         selectingMode={selectingMode}
@@ -199,12 +265,14 @@ export default function RideBooking() {
         assignedDriver={assignedDriver}
       />
 
-      <div className="ride-card">
+      <div className="ride-card ride-card-top">
         {!activeRide && (
           <BookingForm
-            pickupText={pickupText} setPickupText={setPickupText} choosePickup={choosePickup}
-            dropoffText={dropoffText} setDropoffText={setDropoffText} chooseDropoff={chooseDropoff}
+            pickupText={pickupText} onPickupTextChange={changePickupText} onPickupChosen={choosePickupFromSearch}
+            dropoffText={dropoffText} onDropoffTextChange={changeDropoffText} onDropoffChosen={chooseDropoffFromSearch}
             selectingMode={selectingMode} setSelectingMode={setSelectingMode}
+            searchCenter={userLocation ?? CAMPUS_CENTER}
+            onUseMyLocation={fillPickupWithMyLocation} locationMessage={locationMessage}
             isSending={isSending}
             onRequest={requestRide}
           />

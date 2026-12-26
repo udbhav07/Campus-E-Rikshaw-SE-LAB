@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { CarTaxiFront, LogOut, User as UserIcon, Clock } from 'lucide-react';
+import { Clock, LogOut, User } from 'lucide-react';
 import Login from './components/Login';
 import Profile from './components/Profile';
 import History from './components/History';
@@ -23,7 +23,7 @@ function App() {
     signOut(auth);
   };
 
-  if (authLoading) return <div className="app-container" style={{ justifyContent: 'center', alignItems: 'center' }}>Loading...</div>;
+  if (authLoading) return <div className="loading">Loading...</div>;
 
   if (!user) return <Login />;
 
@@ -32,20 +32,22 @@ function App() {
       {view === 'profile' && <Profile onClose={() => setView('map')} />}
       {view === 'history' && <History onClose={() => setView('map')} />}
 
-      {/* Top Header Layer */}
-      <div className="top-header">
-        <div className="brand">
-          <CarTaxiFront size={28} style={{ color: 'var(--primary)' }} />
-          Driver Terminal
-          <div style={{ marginLeft: 12, display: 'flex', gap: 16, borderLeft: '1px solid var(--panel-border)', paddingLeft: 16 }}>
-            <Clock size={20} onClick={() => setView('history')} style={{ cursor: 'pointer', color: 'var(--text-muted)' }} />
-            <UserIcon size={20} onClick={() => setView('profile')} style={{ cursor: 'pointer', color: 'var(--text-muted)' }} />
-            <LogOut size={20} onClick={logout} style={{ cursor: 'pointer', color: 'var(--danger)' }} />
-          </div>
-        </div>
-      </div>
+      <header className="header">
+        <span className="app-name">E-Rickshaw Driver</span>
+        <button className="header-button" aria-label="History" onClick={() => setView('history')}>
+          <Clock size={18} /> <span>History</span>
+        </button>
+        <button className="header-button" aria-label="Profile" onClick={() => setView('profile')}>
+          <User size={18} /> <span>Profile</span>
+        </button>
+        <button className="header-button" aria-label="Log out" onClick={logout}>
+          <LogOut size={18} /> <span>Log out</span>
+        </button>
+      </header>
 
-      <DriverDashboard />
+      <main className="main">
+        <DriverDashboard />
+      </main>
     </div>
   );
 }

@@ -162,7 +162,7 @@ export default function RideBooking() {
   }, [waitingRideId, cancelRide, restoreRide]);
 
   const requestRide = async () => {
-    if (!pickup || !dropoff) return alert('Select pickup and dropoff on the map!');
+    if (!pickup || !dropoff) return alert('Choose a pickup and a destination first.');
 
     setIsSending(true);
     try {
@@ -183,7 +183,7 @@ export default function RideBooking() {
     try {
       await api(`/api/rides/${activeRide._id}/rating`, { method: 'PUT', body: ratingInput });
       resetBooking();
-      alert('Thanks for your feedback!');
+      alert('Thanks for your feedback.');
     } catch (err) {
       alert(err.message);
     }
@@ -199,7 +199,7 @@ export default function RideBooking() {
         assignedDriver={assignedDriver}
       />
 
-      <div className="booking-card glass-panel">
+      <div className="ride-card">
         {!activeRide && (
           <BookingForm
             pickupText={pickupText} setPickupText={setPickupText} choosePickup={choosePickup}

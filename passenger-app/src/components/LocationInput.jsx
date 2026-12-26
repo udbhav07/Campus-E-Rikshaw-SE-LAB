@@ -12,7 +12,7 @@ const searchLocation = async (query) => {
  * A text box that searches for a place when the user presses Enter.
  */
 export default function LocationInput({
-  icon, placeholder, activeBorder, activeBackground,
+  dotClass, placeholder,
   isActive, onActivate, text, onTextChange, onPlaceFound,
 }) {
   const handleKeyDown = async (e) => {
@@ -28,15 +28,12 @@ export default function LocationInput({
   };
 
   return (
-    <div
-      className="input-group"
-      style={{ borderColor: isActive ? activeBorder : 'var(--panel-border)', background: isActive ? activeBackground : '' }}
-      onClick={onActivate}
-    >
-      {icon}
+    <div className={isActive ? 'place-input place-input-active' : 'place-input'} onClick={onActivate}>
+      <span className={`dot ${dotClass}`} />
       <input
         type="text"
         placeholder={placeholder}
+        aria-label={placeholder}
         value={text}
         onChange={(e) => onTextChange(e.target.value)}
         onKeyDown={handleKeyDown}

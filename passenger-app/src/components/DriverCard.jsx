@@ -1,9 +1,9 @@
 import React from 'react';
 
 const TEXT_BY_STATUS = {
-  ACCEPTED: { title: 'Driver En Route!', hint: 'Sit tight. Your driver is on the way to the pickup point.' },
-  ARRIVED: { title: 'Driver Has Arrived!', hint: 'Your driver is waiting at the pickup point.' },
-  ONGOING: { title: 'On Your Way!', hint: 'Enjoy the ride. Your driver will mark it complete when you arrive.' },
+  ACCEPTED: { title: 'Driver is on the way', hint: 'Please wait at the pickup point.' },
+  ARRIVED: { title: 'Driver has arrived', hint: 'Your driver is waiting at the pickup point.' },
+  ONGOING: { title: 'Trip in progress', hint: 'Your driver will end the trip when you arrive.' },
 };
 
 /**
@@ -13,24 +13,15 @@ export default function DriverCard({ ride, driver, onCancel }) {
   const { title, hint } = TEXT_BY_STATUS[ride.status];
 
   return (
-    <div className="animate-fade-in" style={{ padding: '12px 0' }}>
-      <h3 style={{ color: 'var(--primary)', marginBottom: '20px', fontSize: '24px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <span className="pulsing-dot" style={{ width: 10, height: 10 }}></span> {title}
-      </h3>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px', background: 'var(--secondary-bg)', padding: '20px', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.05)' }}>
-        <div style={{ width: '60px', height: '60px', borderRadius: '50%', background: 'linear-gradient(135deg, #00d2ff, #3a86ff)', display: 'flex', justifyContent: 'center', alignItems: 'center', color: '#fff', fontSize: '24px', fontWeight: 'bold' }}>
-          {driver.name.charAt(0).toUpperCase()}
-        </div>
-        <div>
-          <h4 style={{ fontSize: '20px', fontWeight: '700' }}>{driver.name}</h4>
-          <p style={{ color: 'var(--text-muted)', fontSize: '15px', marginTop: '4px' }}>Vehicle: <span style={{ color: '#fff' }}>{driver.vehicle || 'Not provided'}</span></p>
-          <p style={{ color: 'var(--text-muted)', fontSize: '15px', marginTop: '4px' }}>Fare: <span style={{ color: '#fff' }}>₹{ride.fare}</span></p>
-        </div>
+    <>
+      <h2>{title}</h2>
+      <p className="muted">{hint}</p>
+      <div>
+        <p>Driver: {driver.name}</p>
+        <p>Vehicle: {driver.vehicle || 'Not provided'}</p>
+        <p>Fare: ₹{ride.fare}</p>
       </div>
-      <p style={{ marginTop: '20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '15px' }}>{hint}</p>
-      <button className="btn-decline" style={{ marginTop: '24px' }} onClick={onCancel}>
-        Cancel Trip
-      </button>
-    </div>
+      <button className="button button-danger" onClick={onCancel}>Cancel trip</button>
+    </>
   );
 }

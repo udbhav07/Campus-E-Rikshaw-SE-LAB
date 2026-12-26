@@ -33,7 +33,7 @@ export default function App() {
     });
   }, []);
 
-  if (isLoading) return <div className="content-padding">Loading...</div>;
+  if (isLoading) return <div className="page">Loading...</div>;
   if (!user) return <Login />;
   if (error) return <MessageScreen title="Could not open the dashboard" message={error} />;
   if (profile?.role !== 'ADMIN') {

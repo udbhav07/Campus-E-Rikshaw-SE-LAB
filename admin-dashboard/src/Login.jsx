@@ -22,17 +22,23 @@ export default function Login() {
   return (
     <div className="login-page">
       <form className="login-card" onSubmit={handleLogin}>
-        <h1>Campus<span style={{ color: 'var(--primary)' }}>Admin</span></h1>
-        {error && <p role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
-        <input
-          type="email" placeholder="Email Address" aria-label="Email Address" autoComplete="username" required
-          value={email} onChange={(e) => setEmail(e.target.value)}
-        />
-        <input
-          type="password" placeholder="Password" aria-label="Password" autoComplete="current-password" required
-          value={password} onChange={(e) => setPassword(e.target.value)}
-        />
-        <button type="submit" className="login-button">Sign In</button>
+        <h1>E-Rickshaw Admin</h1>
+        {error && <p role="alert" className="error">{error}</p>}
+        <label className="field">
+          Email
+          <input
+            className="input" type="email" autoComplete="username" required
+            value={email} onChange={(e) => setEmail(e.target.value)}
+          />
+        </label>
+        <label className="field">
+          Password
+          <input
+            className="input" type="password" autoComplete="current-password" required
+            value={password} onChange={(e) => setPassword(e.target.value)}
+          />
+        </label>
+        <button type="submit" className="button">Sign in</button>
       </form>
     </div>
   );

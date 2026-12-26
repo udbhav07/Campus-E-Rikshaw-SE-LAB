@@ -10,26 +10,24 @@ export default function RatingCard({ driverName, onSubmit }) {
   const [feedback, setFeedback] = useState('');
 
   return (
-    <div className="animate-fade-in" style={{ textAlign: 'center', padding: '16px 0' }}>
-      <h2 style={{ color: 'var(--primary)', marginBottom: '12px', fontSize: '28px' }}>You have arrived!</h2>
-      <p style={{ color: 'var(--text-muted)', marginBottom: '24px', fontSize: '16px' }}>How was your trip with {driverName}?</p>
-
-      <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', marginBottom: '28px' }}>
+    <>
+      <h2>You have arrived</h2>
+      <p>How was your trip with {driverName}?</p>
+      <div>
         {STARS.map((star) => (
-          <span key={star} onClick={() => setRating(star)} style={{ fontSize: '40px', cursor: 'pointer', color: star <= rating ? '#ffcc00' : 'var(--panel-border)', textShadow: star <= rating ? '0 0 16px rgba(255, 204, 0, 0.4)' : 'none', transition: 'all 0.2s' }}>
+          <button
+            key={star} aria-label={`${star} out of 5`} aria-pressed={star === rating}
+            className={star <= rating ? 'star star-selected' : 'star'} onClick={() => setRating(star)}
+          >
             ★
-          </span>
+          </button>
         ))}
       </div>
-      <div className="input-group" style={{ marginBottom: '24px' }}>
-        <input
-          type="text"
-          placeholder="Leave a comment (optional)"
-          value={feedback}
-          onChange={(e) => setFeedback(e.target.value)}
-        />
-      </div>
-      <button className="btn-primary" onClick={() => onSubmit({ rating, feedback })}>Submit Feedback</button>
-    </div>
+      <input
+        className="input" type="text" placeholder="Comment (optional)" aria-label="Comment (optional)"
+        value={feedback} onChange={(e) => setFeedback(e.target.value)}
+      />
+      <button className="button" onClick={() => onSubmit({ rating, feedback })}>Submit rating</button>
+    </>
   );
 }

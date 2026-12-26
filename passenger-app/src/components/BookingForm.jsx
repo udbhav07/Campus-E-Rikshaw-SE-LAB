@@ -1,5 +1,4 @@
 import React from 'react';
-import { MapPin, Navigation } from 'lucide-react';
 import LocationInput from './LocationInput';
 
 /**
@@ -12,27 +11,23 @@ export default function BookingForm({
   isSending, onRequest,
 }) {
   return (
-    <div className="animate-fade-in">
-      <h2 style={{ marginBottom: '24px', fontSize: '28px', color: '#fff', letterSpacing: '-0.5px' }}>Where to?</h2>
+    <>
+      <h2>Book a ride</h2>
 
       <LocationInput
-        icon={<MapPin size={22} color="var(--primary)" />}
-        placeholder="Enter Pickup or tap map"
-        activeBorder="var(--primary)" activeBackground="rgba(0, 210, 255, 0.05)"
+        dotClass="dot-pickup" placeholder="Enter pickup or tap map"
         isActive={selectingMode === 'pickup'} onActivate={() => setSelectingMode('pickup')}
         text={pickupText} onTextChange={setPickupText} onPlaceFound={choosePickup}
       />
       <LocationInput
-        icon={<Navigation size={22} color="var(--danger)" />}
-        placeholder="Enter Destination or tap map"
-        activeBorder="var(--danger)" activeBackground="rgba(255, 0, 85, 0.05)"
+        dotClass="dot-dropoff" placeholder="Enter destination or tap map"
         isActive={selectingMode === 'dropoff'} onActivate={() => setSelectingMode('dropoff')}
         text={dropoffText} onTextChange={setDropoffText} onPlaceFound={chooseDropoff}
       />
 
-      <button className="btn-primary" onClick={onRequest} disabled={isSending}>
-        {isSending ? 'Requesting...' : 'Request E-Rickshaw'}
+      <button className="button" onClick={onRequest} disabled={isSending}>
+        {isSending ? 'Requesting...' : 'Request e-rickshaw'}
       </button>
-    </div>
+    </>
   );
 }

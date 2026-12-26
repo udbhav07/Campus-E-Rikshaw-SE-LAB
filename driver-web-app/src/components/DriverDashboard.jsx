@@ -138,7 +138,7 @@ export default function DriverDashboard() {
       const { ride } = await setRideStatus(activeRide._id, status);
       if (status === 'COMPLETED') {
         setActiveRide(null);
-        alert('Ride marked as Completed! Good Job.');
+        alert('Ride completed.');
       } else {
         setActiveRide(ride);
       }
@@ -162,20 +162,17 @@ export default function DriverDashboard() {
 
   return (
     <>
-      <div style={{ position: 'absolute', bottom: '24px', left: '24px', zIndex: 1000 }}>
-        <div className="status-pill">
-          <span style={{ fontWeight: 900, color: isOnline ? '#fff' : 'var(--text-muted)', letterSpacing: '1px' }}>{isOnline ? 'ONLINE' : 'OFFLINE'}</span>
+      <div className="online-box">
+        <label className="online-label">
           <input
-            type="checkbox"
-            className="toggle-switch"
-            aria-label="Go online"
-            checked={isOnline}
-            onChange={(e) => changeOnline(e.target.checked)}
+            type="checkbox" className="online-checkbox"
+            checked={isOnline} onChange={(e) => changeOnline(e.target.checked)}
           />
-          {isOnline && !isConnected && !accountError && <span style={{ color: 'var(--danger)' }}>Reconnecting...</span>}
-        </div>
-        {accountError && <p role="alert" style={{ color: 'var(--danger)', marginTop: '8px' }}>{accountError}</p>}
-        {isOnline && locationError && <p role="alert" style={{ color: 'var(--danger)', marginTop: '8px' }}>{locationError}</p>}
+          {isOnline ? 'You are online' : 'Go online'}
+        </label>
+        {isOnline && !isConnected && !accountError && <p className="error">Reconnecting...</p>}
+        {accountError && <p className="error" role="alert">{accountError}</p>}
+        {isOnline && locationError && <p className="error" role="alert">{locationError}</p>}
       </div>
 
       <DriverMap location={location} activeRide={activeRide} />

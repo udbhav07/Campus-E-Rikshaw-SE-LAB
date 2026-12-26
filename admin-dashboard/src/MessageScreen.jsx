@@ -9,8 +9,8 @@ export default function MessageScreen({ title, message }) {
     <div className="login-page">
       <div className="login-card">
         <h1>{title}</h1>
-        <p style={{ color: 'var(--text-muted)' }}>{message}</p>
-        <button className="login-button" onClick={() => signOut(auth)}>Sign Out</button>
+        <p className="muted">{message}</p>
+        <button className="button" onClick={() => signOut(auth)}>Sign out</button>
       </div>
     </div>
   );

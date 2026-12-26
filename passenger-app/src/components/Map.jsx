@@ -6,22 +6,9 @@ import { useSocket } from '../context/useSocket';
 const CAMPUS_CENTER = [23.8149, 86.4426]; // [lat, lng] of IIT (ISM) Dhanbad
 const CAMPUS_ZOOM = 16; // the whole campus fits on screen
 
-// Custom icons
-const customIcon = new L.Icon({
-    iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
-    shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
-    iconSize: [25, 41],
-    iconAnchor: [12, 41],
-    popupAnchor: [1, -34],
-    shadowSize: [41, 41]
-});
-
-const driverIcon = new L.Icon({
-    iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-gold.png',
-    shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
-    iconSize: [25, 41],
-    iconAnchor: [12, 41]
-});
+const pickupIcon = L.divIcon({ className: 'dot dot-pickup', iconSize: [18, 18] });
+const dropoffIcon = L.divIcon({ className: 'dot dot-dropoff', iconSize: [18, 18] });
+const driverIcon = L.icon({ iconUrl: '/favicon.svg', iconSize: [30, 30] });
 
 // Component to handle map clicks for pickup/dropoff
 function LocationMarker({ pickup, setPickup, dropoff, setDropoff, selectingMode }) {
@@ -37,8 +24,8 @@ function LocationMarker({ pickup, setPickup, dropoff, setDropoff, selectingMode 
 
     return (
         <React.Fragment>
-            {pickup && <Marker position={pickup} icon={customIcon}><Popup>Pickup Location</Popup></Marker>}
-            {dropoff && <Marker position={dropoff} icon={customIcon}><Popup>Dropoff Location</Popup></Marker>}
+            {pickup && <Marker position={pickup} icon={pickupIcon}><Popup>Pickup</Popup></Marker>}
+            {dropoff && <Marker position={dropoff} icon={dropoffIcon}><Popup>Destination</Popup></Marker>}
         </React.Fragment>
     );
 }
@@ -114,7 +101,7 @@ export default function AppMap({ pickup, setPickup, dropoff, setDropoff, selecti
                 return (
                   <Marker key={id} position={loc} icon={driverIcon}>
                       <Popup>
-                          <strong>{assignedDriver?.firebaseUid === id ? "Your Driver" : "Rickshaw"}</strong>
+                          <strong>{assignedDriver?.firebaseUid === id ? "Your driver" : "E-rickshaw"}</strong>
                           {assignedDriver?.firebaseUid === id && <br/>}
                           {assignedDriver?.firebaseUid === id && assignedDriver.name}
                       </Popup>

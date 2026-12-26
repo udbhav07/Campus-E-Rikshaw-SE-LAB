@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
+import { ROUTE_UPDATE_METERS } from '../config';
 
 const pickupIcon = L.divIcon({ className: 'dot dot-pickup', iconSize: [18, 18] });
 const dropoffIcon = L.divIcon({ className: 'dot dot-dropoff', iconSize: [18, 18] });
@@ -25,6 +26,7 @@ function MapFocus({ position }) {
  */
 export default function DriverMap({ location, activeRide }) {
   const [route, setRoute] = useState([]);
+  const lastRequest = useRef(null); // { rideId, status, location } of the last route we asked for
 
   const status = activeRide?.status;
   const isDriving = status === 'ACCEPTED' || status === 'ONGOING'; // at ARRIVED the driver is waiting
@@ -32,6 +34,12 @@ export default function DriverMap({ location, activeRide }) {
   // Load the road route from our position to the pickup, then to the drop point.
   useEffect(() => {
     if (!activeRide || !isDriving || !location) return;
+
+    // A new ride or stop needs a new route right away; otherwise wait until the driver has moved far enough.
+    const last = lastRequest.current;
+    const isSameStop = last?.rideId === activeRide._id && last.status === status;
+    if (isSameStop && L.latLng(last.location).distanceTo(location) < ROUTE_UPDATE_METERS) return;
+    lastRequest.current = { rideId: activeRide._id, status, location };
 
     const target = status === 'ONGOING' ? activeRide.dropLocation : activeRide.pickupLocation;
     const [targetLng, targetLat] = target.coordinates;

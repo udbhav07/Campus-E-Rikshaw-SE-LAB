@@ -5,8 +5,8 @@ import RideRequestModal from './RideRequestModal';
 import ActiveRidePanel from './ActiveRidePanel';
 import { useSocket } from '../context/useSocket';
 import { api } from '../api';
+import { LOCATION_UPDATE_METERS } from '../config';
 
-const MIN_MOVE_METERS = 5; // skip the smallest GPS noise
 const REQUEST_VISIBLE_MS = 25 * 1000;
 const ONLINE_KEY = 'isOnline'; // kept in sessionStorage so a page reload doesn't take the driver offline
 
@@ -60,9 +60,9 @@ export default function DriverDashboard() {
     const watchId = navigator.geolocation.watchPosition(
       ({ coords }) => {
         const position = [coords.latitude, coords.longitude];
-        // Every new location is sent to the server and loads a new route, so skip moves too small to matter.
+        // Every new location is sent to the server, so skip moves too small to matter.
         setLocation((current) => {
-          const hasMoved = !current || L.latLng(current).distanceTo(position) >= MIN_MOVE_METERS;
+          const hasMoved = !current || L.latLng(current).distanceTo(position) >= LOCATION_UPDATE_METERS;
           return hasMoved ? position : current;
         });
         setLocationError('');

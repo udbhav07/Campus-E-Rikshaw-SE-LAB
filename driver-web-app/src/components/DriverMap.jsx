@@ -1,13 +1,24 @@
 import React, { useState, useEffect } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, Polyline } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
 
 const pickupIcon = L.divIcon({ className: 'dot dot-pickup', iconSize: [18, 18] });
 const dropoffIcon = L.divIcon({ className: 'dot dot-dropoff', iconSize: [18, 18] });
 const driverIcon = L.icon({ iconUrl: '/favicon.svg', iconSize: [30, 30] });
 
+const CAMPUS_CENTER = [23.8149, 86.4426]; // [lat, lng] of IIT (ISM) Dhanbad, shown until we know the position
+
 // GeoJSON stores [lng, lat]; Leaflet wants [lat, lng].
 const toLatLng = ([lng, lat]) => [lat, lng];
+
+// Moves the map whenever the position changes.
+function MapFocus({ position }) {
+  const map = useMap();
+  useEffect(() => {
+    if (position) map.setView(position);
+  }, [map, position]);
+  return null;
+}
 
 /**
  * The driver's map: own position, plus the marker and road route to the next stop during a ride.
@@ -20,7 +31,7 @@ export default function DriverMap({ location, activeRide }) {
 
   // Load the road route from our position to the pickup, then to the drop point.
   useEffect(() => {
-    if (!activeRide || !isDriving) return;
+    if (!activeRide || !isDriving || !location) return;
 
     const target = status === 'ONGOING' ? activeRide.dropLocation : activeRide.pickupLocation;
     const [targetLng, targetLat] = target.coordinates;
@@ -33,12 +44,10 @@ export default function DriverMap({ location, activeRide }) {
   }, [activeRide, status, isDriving, location]);
 
   return (
-    // Changing the key redraws the map, which keeps it centred on the driver.
-    <MapContainer key={location.toString()} center={location} zoom={16} className="map-container" zoomControl={false}>
+    <MapContainer center={location ?? CAMPUS_CENTER} zoom={16} className="map-container" zoomControl={false}>
       <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-      <Marker position={location} icon={driverIcon}>
-        <Popup>You are here</Popup>
-      </Marker>
+      <MapFocus position={location} />
+      {location && <Marker position={location} icon={driverIcon}><Popup>You are here</Popup></Marker>}
       {isDriving && route.length > 0 && <Polyline positions={route} color="var(--primary)" weight={5} opacity={0.8} />}
       {activeRide && status !== 'ONGOING' && (
         <Marker position={toLatLng(activeRide.pickupLocation.coordinates)} icon={pickupIcon}><Popup>Pickup</Popup></Marker>

@@ -5,7 +5,6 @@ import ActiveRidePanel from './ActiveRidePanel';
 import { useSocket } from '../context/useSocket';
 import { api } from '../api';
 
-const CAMPUS_CENTER = [23.8149, 86.4426]; // [lat, lng] of IIT (ISM) Dhanbad, shown until the browser reports a position
 const REQUEST_VISIBLE_MS = 25 * 1000;
 const ONLINE_KEY = 'isOnline'; // kept in sessionStorage so a page reload doesn't take the driver offline
 
@@ -15,7 +14,7 @@ const ONLINE_KEY = 'isOnline'; // kept in sessionStorage so a page reload doesn'
 export default function DriverDashboard() {
   const { socket, isConnected } = useSocket();
   const [isOnline, setIsOnline] = useState(sessionStorage.getItem(ONLINE_KEY) === 'true');
-  const [location, setLocation] = useState(CAMPUS_CENTER);
+  const [location, setLocation] = useState(null); // [lat, lng], unknown until the browser reports it
   const [rideRequests, setRideRequests] = useState([]); // waiting requests; the driver sees the first one
   const [activeRide, setActiveRide] = useState(null);
 
@@ -54,24 +53,28 @@ export default function DriverDashboard() {
       .catch((err) => alert(`Could not load your ride: ${err.message}. Please reload the page.`));
   }, [isConnected]);
 
-  // While online, share our position. The server forgets us when the connection drops,
-  // so this runs again after every reconnect.
+  // Follow our position from login on. This only shows it to the driver; sharing it is done below.
   useEffect(() => {
-    if (!isOnline || !isConnected) return;
-
-    socket.emit('DRIVER_ONLINE');
     const watchId = navigator.geolocation.watchPosition(
       ({ coords }) => {
-        const position = [coords.latitude, coords.longitude];
-        setLocation(position);
+        setLocation([coords.latitude, coords.longitude]);
         setLocationError('');
-        socket.emit('DRIVER_LOCATION_UPDATE', { location: position });
       },
-      (err) => setLocationError(`Passengers can't see you: ${err.message}`),
+      (err) => setLocationError(err.message),
       { enableHighAccuracy: true, timeout: 5000, maximumAge: 0 }
     );
     return () => navigator.geolocation.clearWatch(watchId);
+  }, []);
+
+  // The server forgets us when the connection drops, so this runs again after every reconnect.
+  useEffect(() => {
+    if (isOnline && isConnected) socket.emit('DRIVER_ONLINE');
   }, [isOnline, isConnected, socket]);
+
+  // Share our position only while online. Must stay below the effect above: the server expects DRIVER_ONLINE first.
+  useEffect(() => {
+    if (isOnline && isConnected && location) socket.emit('DRIVER_LOCATION_UPDATE', { location });
+  }, [isOnline, isConnected, socket, location]);
 
   // Live events from the server
   useEffect(() => {
@@ -172,7 +175,11 @@ export default function DriverDashboard() {
         </label>
         {isOnline && !isConnected && !accountError && <p className="error">Reconnecting...</p>}
         {accountError && <p className="error" role="alert">{accountError}</p>}
-        {isOnline && locationError && <p className="error" role="alert">{locationError}</p>}
+        {locationError && (
+          <p className="error" role="alert">
+            {isOnline ? "Passengers can't see you" : "We can't find your location"}: {locationError}
+          </p>
+        )}
       </div>
 
       <DriverMap location={location} activeRide={activeRide} />

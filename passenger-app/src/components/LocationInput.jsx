@@ -3,7 +3,7 @@ import { removeRepeatedNames, searchPlaces } from '../placeSearch';
 
 const MAX_SUGGESTIONS = 6;
 const MIN_SEARCH_LETTERS = 3;
-const TYPING_PAUSE_MS = 300; // search only after the passenger stops typing
+const TYPING_PAUSE_MS = 2000; // search only after the passenger stops typing
 
 /**
  * A search box for a place. Suggests nearby places at first, then places that match the typed text.

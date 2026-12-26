@@ -176,7 +176,7 @@ const getCurrentRide = async (req, res, next) => {
 const getActiveRidesAdmin = async (req, res, next) => {
     try {
         const rides = await Ride.find()
-            .populate('driverId')
+            .populate('driverId', 'name firebaseUid')
             .sort({ createdAt: -1 })
             .limit(MAX_RIDES_RETURNED);
         res.json(rides);

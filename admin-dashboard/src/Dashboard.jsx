@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Layout from './Layout';
 import DashboardMap from './DashboardMap';
-import Analytics from './Analytics';
 import Drivers from './Drivers';
 import { useSocket } from './context/useSocket';
+
+const Analytics = lazy(() => import('./Analytics')); // the chart library is large, so load it only when needed
 
 /**
  * The dashboard pages. Collects live driver positions here so they survive switching pages.
@@ -43,7 +44,7 @@ export default function Dashboard() {
       <Routes>
         <Route path="/" element={<Layout isConnected={isConnected} drivers={drivers} />}>
           <Route index element={<DashboardMap />} />
-          <Route path="analytics" element={<Analytics />} />
+          <Route path="analytics" element={<Suspense fallback={<p className="page">Loading...</p>}><Analytics /></Suspense>} />
           <Route path="drivers" element={<Drivers />} />
           <Route path="suspensions" element={<Drivers suspensionsOnly={true} />} />
         </Route>

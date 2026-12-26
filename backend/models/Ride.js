@@ -52,6 +52,11 @@ RideSchema.index({ driverId: 1 }, {
     partialFilterExpression: { status: { $in: ACTIVE_STATUSES }, driverId: { $exists: true } },
 });
 
+// Keep the ride history, the admin list and the search for waiting rides fast as the number of rides grows.
+RideSchema.index({ passengerId: 1, createdAt: -1 });
+RideSchema.index({ driverId: 1, createdAt: -1 });
+RideSchema.index({ createdAt: -1 });
+
 const Ride = mongoose.model('Ride', RideSchema);
 
 Ride.on('index', (err) => {

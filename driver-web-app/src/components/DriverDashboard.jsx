@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
+import L from 'leaflet';
 import DriverMap from './DriverMap';
 import RideRequestModal from './RideRequestModal';
 import ActiveRidePanel from './ActiveRidePanel';
 import { useSocket } from '../context/useSocket';
 import { api } from '../api';
 
+const MIN_MOVE_METERS = 20; // smaller moves are mostly GPS noise
 const REQUEST_VISIBLE_MS = 25 * 1000;
 const ONLINE_KEY = 'isOnline'; // kept in sessionStorage so a page reload doesn't take the driver offline
 
@@ -57,7 +59,12 @@ export default function DriverDashboard() {
   useEffect(() => {
     const watchId = navigator.geolocation.watchPosition(
       ({ coords }) => {
-        setLocation([coords.latitude, coords.longitude]);
+        const position = [coords.latitude, coords.longitude];
+        // Every new location is sent to the server and loads a new route, so skip moves too small to matter.
+        setLocation((current) => {
+          const hasMoved = !current || L.latLng(current).distanceTo(position) >= MIN_MOVE_METERS;
+          return hasMoved ? position : current;
+        });
         setLocationError('');
       },
       (err) => setLocationError(err.message),
